@@ -1,6 +1,6 @@
 # Flodoro MVP v0.1.0 release report
 
-Release verification took place on 30 November 2026. Netlify Free published the verified release from `main`. The canonical domain cutover is awaiting Name.com DNS.
+Release verification took place on 30 November 2026. Netlify Free published the verified release from `main`. The public MVP is live at [flodoro.app](https://flodoro.app).
 
 ## Release scope
 
@@ -11,6 +11,7 @@ The release includes randomized whole-minute work sessions, pause modes, local s
 - A clean `npm ci` on Node 24.22.3, ESLint, TypeScript, all 89 Vitest tests across six files, and the production build completed successfully. The reviewed dependency audit reported zero vulnerabilities.
 - Playwright 1.65.1 with Chrome 158 checked the compiled production app at 1440, 1024, 768, 390, and 320 CSS pixels. The run covered mission reveal, pause and reload, all three themes, an unpausable custom run, recovery, XP and Rest Progress, a 20-minute retreat redemption, a 25-minute ordinary break, keyboard access to privacy, and native audio start and mute. No page errors or third-party requests were recorded in the default build.
 - The same five widths passed on the published Netlify hostname using isolated browser profiles. Playwright MCP separately checked the desktop reveal, start, pause, resume, early end, and return to the lobby, and checked the reveal on mobile. The CDN served the entry script, CSS, illustrations, robots, sitemap, favicon, and social image. The application logged no errors. Chromium recorded a CSP message for Netlify's injected Free-plan badge. The site keeps its strict script policy. [Netlify badge and CSP behavior](https://docs.netlify.com/manage/projects/powered-by-netlify-badge/)
+- After HTTPS activation, the isolated production smoke passed at all five widths on `https://flodoro.app`. Playwright MCP also followed the `www` redirect, verified the canonical tag and no mixed-content requests, and completed a reveal, start, pause, reload, resume, and early exit at 390 CSS pixels.
 - A local compiled build with intercepted provider requests verified that analytics was silent before consent and after withdrawal, emitted one app open and one tracked reroll, and opened configured feedback and questionnaire links without referrers. Vitest covers duplicate awards and the opt-in Special Rest unlock and redemption signals. No real PostHog ingestion or form submission was tested.
 - The main JavaScript entry is 349.57 kB (115.08 kB gzip). The primitives chunk adds 58.62 kB gzip. Collection and preferences use separate lazy chunks. The CSS is 14.33 kB gzip. The settings and research entry remain accessible from one root route.
 - The public GitHub destination was verified empty before publication. The local history is preserved and `main` is the intended branch.
@@ -26,8 +27,8 @@ The release includes randomized whole-minute work sessions, pause modes, local s
 
 ## Domain
 
-Netlify has `flodoro.app` as its primary domain and `www.flodoro.app` as the alias. Public DNS at verification still returned the parking address `91.195.240.94` for both names. No AAAA or CNAME answer was returned. Authority remained with `ns1fkl.name.com`, `ns2hkt.name.com`, `ns3cgw.name.com`, and `ns4cjp.name.com`. Both public TLS handshakes failed and Netlify reported no custom-domain certificate. The www-to-apex redirect and the canonical-origin browser smoke are pending. No registrar records or nameservers were changed. Follow the [exact Name.com cutover checklist](DEPLOYMENT.md#namecom-dns-and-https).
+Netlify has `flodoro.app` as its primary domain and `www.flodoro.app` as the alias. The domain owner updated Name.com and all four authoritative nameservers now return `75.2.60.5` for the apex and `flodoro.netlify.app` as the `www` CNAME. Google and Cloudflare public DNS agree. After the DNS update, Netlify activated a trusted Let's Encrypt certificate covering both names. HTTPS returns `200` for the apex and `301` from `www` to the apex. Both HTTP hostnames redirect to HTTPS. [Netlify domain management](https://app.netlify.com/projects/flodoro/domain-management) · [Name.com cutover checklist](DEPLOYMENT.md#namecom-dns-and-https)
 
 ## Launch recommendation
 
-Go for testing on the verified Netlify hostname. Hold the canonical-domain public launch until Name.com DNS points to Netlify, valid HTTPS works on both hosts, `www` redirects to the apex, and the final smoke passes on `https://flodoro.app`. Progress created on the Netlify hostname stays on that hostname. Browser coverage in this report is Chromium, including mobile viewport emulation.
+Go for the public MVP on `https://flodoro.app`. Progress created on the Netlify hostname stays on that hostname. Browser coverage in this report is Chromium, including mobile viewport emulation.
