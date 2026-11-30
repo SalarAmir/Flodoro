@@ -26,21 +26,21 @@ Missing analytics settings leave analytics off. Confirm project IP handling, dis
 
 ## Netlify Git connection
 
-Use the existing Flodoro project if the team already has one. Otherwise select **Add new project → Import an existing project** in the `salaramir` Free team. Authorize the Netlify GitHub App for `SalarAmir/Flodoro`, then select repository `SalarAmir/Flodoro`, branch `main`, repository-root base, `npm run build`, and `dist`. If an empty project was provisioned in advance, link the same repository from that project. Confirm the Git commit and inspect the build log under **Deploys**. Test the resulting `https://…netlify.app` URL before editing custom-domain routing. [Netlify Git connection](https://docs.netlify.com/manage/projects/connect-project-to-repo/)
+The [Flodoro project](https://app.netlify.com/projects/flodoro) runs on the `salaramir` Free team. It tracks `SalarAmir/Flodoro` on `main` and uses the repository root, `npm run build`, and `dist`. If the connection ever needs repair, use **Project configuration → Build & deploy → Continuous deployment** on that project. Confirm the Git commit and inspect the build log under **Deploys**. The verified Netlify hostname is [flodoro.netlify.app](https://flodoro.netlify.app). [Netlify Git connection](https://docs.netlify.com/manage/projects/connect-project-to-repo/)
 
 ## Name.com DNS and HTTPS
 
-1. After the Netlify hostname passes its smoke test, open **Domain management → Production domains** on that project, add `flodoro.app`, and make the apex primary. Netlify adds `www` as an alias when it assigns the apex. Open **Pending DNS verification** for the project's exact resource records. [Netlify external DNS](https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/)
-2. Sign in to Name.com and open **My Domains → flodoro.app → Manage DNS Records**. Verify the zone matches the publicly delegated Name.com nameservers. Record old values. Replace only conflicting parking or forwarding records at the apex and `www`. Keep MX, SPF, DKIM, DMARC, ownership TXT records, and other subdomains. Use the project's DNS targets. [Name.com ANAME records](https://www.name.com/support/articles/115010493967-adding-an-aname-alias-record)
+1. Netlify lists `flodoro.app` as the primary domain and `www.flodoro.app` as its alias. These are the standard Netlify edge records for the Free project and its verified hostname. Netlify shows DNS and certificate status under [Domain management](https://app.netlify.com/projects/flodoro/domain-management). [Netlify external DNS](https://docs.netlify.com/manage/domains/configure-domains/configure-external-dns/)
+2. Sign in to Name.com and open **My Domains → flodoro.app → Manage DNS Records**. Record the existing values, then replace the conflicting apex and `www` parking A records pointing to `91.195.240.94` with the two records below. Remove any parking forwarding rule for those hosts if enabled. Keep MX, SPF, DKIM, DMARC, ownership TXT records, and other subdomains. [Name.com ANAME records](https://www.name.com/support/articles/115010493967-adding-an-aname-alias-record)
 3. Keep Name.com authoritative for this release. Netlify DNS could simplify an apex primary and edge routing, but delegation would first require copying and validating the complete DNS zone and explicit approval to change nameservers.
 4. Reopen Netlify **Domain management → HTTPS** and verify DNS and certificate provisioning for both hosts. Check `https://flodoro.app` serves the expected build and that `https://www.flodoro.app` redirects to it. Check HTTP redirects to HTTPS, the certificate covers both hosts, and the canonical tag and sharing image use the apex. `.app` browsers require HTTPS via HSTS. [Netlify HTTPS](https://docs.netlify.com/manage/domains/secure-domains-with-https/https-ssl/)
 
 | Type | Name.com host | Value | TTL |
 | --- | --- | --- | --- |
-| `ANAME` or `A` at the apex | Blank | Use the exact apex target shown for the Flodoro project under **Pending DNS verification**. | 300 seconds for cutover |
-| `CNAME` | `www` | Use the verified project hostname shown for `www` under **Pending DNS verification**. | 300 seconds for cutover |
+| `ANAME` | Leave blank for `flodoro.app` | `apex-loadbalancer.netlify.com` | 300 seconds |
+| `CNAME` | `www` | `flodoro.netlify.app` | 300 seconds |
 
-The [release report](RELEASE_REPORT.md#domain) records the observed DNS state and the verified project-specific values when available. A registrar's parked HTTPS page is not a Flodoro release. If the certificate stays pending, check authoritative DNS, stale A/AAAA or CNAME records, and any existing CAA restriction against Netlify's certificate instructions. Recheck both HTTPS endpoints after propagation. [Netlify HTTPS troubleshooting](https://docs.netlify.com/manage/domains/secure-domains-with-https/troubleshooting-ssl-and-https/)
+Netlify's standard-edge fallback is an apex `A` record to `75.2.60.5` if ANAME is unavailable. Use one apex record type. The [release report](RELEASE_REPORT.md#domain) records the observed DNS state. If the certificate stays pending, check authoritative DNS, stale A/AAAA or CNAME records, and any existing CAA restriction against Netlify's certificate instructions. Recheck both HTTPS endpoints after propagation. [Netlify HTTPS troubleshooting](https://docs.netlify.com/manage/domains/secure-domains-with-https/troubleshooting-ssl-and-https/)
 
 ## Continuous delivery and recovery
 
