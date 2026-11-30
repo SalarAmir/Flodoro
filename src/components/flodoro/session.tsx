@@ -8,9 +8,18 @@ import {
   RotateCcw,
   Square,
   Timer,
+  Volume2,
+  VolumeX,
 } from "lucide-react"
 import * as m from "motion/react-m"
 
+import {
+  completionMessageFor,
+  environmentStage,
+  missionFor,
+  sceneFor,
+} from "@/lib/novelty"
+import { keepsakeFor, type CompletionReward } from "@/lib/rewards"
 import {
   countdownParts,
   MINUTE_MS,
@@ -20,6 +29,10 @@ import {
   type Session,
 } from "@/lib/timer"
 import { BreakChoices } from "./break-choices"
+import { CompletionRewards } from "./completion-rewards"
+import { RestProgress } from "./rest-progress"
+import type { RestBalance } from "@/lib/rest"
+import { EnvironmentDetails } from "./environment-details"
 import {
   Action,
   KeepsakeSeal,
@@ -27,9 +40,9 @@ import {
   Meter,
   PrimaryAction,
   SceneImage,
+  sceneColors,
   timing,
 } from "./primitives"
-import { keepsakes, missions, sceneFor } from "./preview"
 
 function FocusConfirmation({
   label,
@@ -85,10 +98,22 @@ function useRemainingTime(timer: ActiveTimer, onDeadline: () => void) {
     function update() {
       window.clearTimeout(timeout)
       const now = Date.now()
-      setObservedAt(now)
       const remaining = remainingTime(timer, now)
-      if (remaining === 0) onDeadline()
-      else timeout = window.setTimeout(update, remaining % 1000 || 1000)
+      if (remaining === 0) {
+        onDeadline()
+        return
+      }
+      if (document.hidden) {
+        // Keep the deadline alert scheduled without painting a hidden countdown.
+        const maxBrowserTimeout = 2_147_483_647
+        timeout = window.setTimeout(
+          update,
+          Math.min(remaining, maxBrowserTimeout)
+        )
+      } else {
+        setObservedAt(now)
+        timeout = window.setTimeout(update, remaining % 1000 || 1000)
+      }
     }
 
     timeout = window.setTimeout(update, 0)
@@ -111,7 +136,9 @@ export function FocusSession({
   onResume,
   onReset,
   onDeadline,
+  quietMode,
   reduceMotion,
+  ambience,
 }: {
   timer: ActiveTimer
   onEnd: () => void
@@ -119,43 +146,75 @@ export function FocusSession({
   onResume: () => void
   onReset: () => void
   onDeadline: () => void
+  quietMode: boolean
   reduceMotion: boolean
+  ambience?: {
+    muted: boolean
+    armed: boolean
+    unavailable: boolean
+    onPress: () => void
+  }
 }) {
   const { session } = timer
   const paused = timer.status === "paused"
   const work = session.kind === "work"
+  const retreat = "variant" in session && session.variant === "retreat"
   const canPause = session.mode === "pausable"
   const scene = sceneFor(session.sceneId)
-  const mission = work
-    ? (missions.find((item) => item.id === session.missionId) ?? missions[0])
-    : null
-  const keepsake = work
-    ? keepsakes.find((item) => item.id === session.keepsakeId)
-    : null
+  const mission = work ? missionFor(session.missionId) : null
+  const keepsake = work ? keepsakeFor(session.keepsakeId) : undefined
   const remaining = useRemainingTime(timer, onDeadline)
   const display = countdownParts(remaining)
   const progress = (1 - remaining / (session.minutes * MINUTE_MS)) * 100
+  const [settled, setSettled] = useState(false)
+  const skip = useRef<HTMLButtonElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const retreatEntrance = retreat && !reduceMotion && !settled
+  useEffect(() => {
+    if (!retreatEntrance) return
+    const id = window.setTimeout(() => {
+      if (document.activeElement === skip.current) heading.current?.focus()
+      setSettled(true)
+    }, 850)
+    return () => window.clearTimeout(id)
+  }, [retreatEntrance])
 
   return (
-    <div className="focus-stage">
+    <div
+      className="focus-stage"
+      data-environment={scene.id}
+      style={sceneColors(scene)}
+    >
       <SceneImage scene={scene} />
-      <m.div
-        className="focus-stage-shade"
-        aria-hidden="true"
-        initial={reduceMotion ? false : { opacity: 1 }}
-        animate={{ opacity: 0.9 }}
-        transition={{
-          duration: reduceMotion ? 0 : timing.reward,
-          ease: "easeOut",
-        }}
-      />
+      <div className="focus-stage-shade" aria-hidden="true" />
+      {retreatEntrance && (
+        <m.div
+          className="retreat-entrance"
+          aria-hidden="true"
+          initial={{ opacity: 0.55 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 0.75, ease: "easeOut" }}
+        />
+      )}
+      {(work || retreat) && !quietMode && (
+        <EnvironmentDetails
+          scene={scene}
+          stage={environmentStage(progress)}
+          reduceMotion={reduceMotion}
+        />
+      )}
       <div className="focus-stage-content">
         <span className="focus-tag">
           <span aria-hidden="true" />{" "}
-          {mission?.name ?? session.minutes + "-minute break"}
+          {mission?.name ??
+            (retreat ? "Special Rest" : session.minutes + "-minute break")}
         </span>
-        <h1 tabIndex={-1}>
-          {work ? session.task || "Open focus" : "A moment to reset."}
+        <h1 tabIndex={-1} ref={heading}>
+          {work
+            ? session.task || "Open focus"
+            : retreat
+              ? "Rest Retreat"
+              : "A moment to reset."}
         </h1>
         <p
           className="clock-face"
@@ -223,6 +282,37 @@ export function FocusSession({
             </Action>
           )}
         </div>
+        <div className="focus-extras">
+          {ambience && (
+            <Action className="focus-secondary" onClick={ambience.onPress}>
+              {ambience.armed && !ambience.muted ? (
+                <Volume2 aria-hidden="true" />
+              ) : (
+                <VolumeX aria-hidden="true" />
+              )}
+              {ambience.muted || !ambience.armed
+                ? "Play ambience"
+                : "Mute ambience"}
+            </Action>
+          )}
+          {retreatEntrance && (
+            <Action
+              className="focus-secondary"
+              ref={skip}
+              onClick={() => {
+                heading.current?.focus()
+                setSettled(true)
+              }}
+            >
+              Skip animation
+            </Action>
+          )}
+        </div>
+        {ambience?.unavailable && (
+          <p className="focus-state" role="status">
+            Ambience couldn’t start. You can try again.
+          </p>
+        )}
       </div>
       {keepsake && (
         <span
@@ -241,6 +331,10 @@ export function FocusSession({
 
 export function SessionResult({
   session,
+  receipt,
+  rest,
+  onRest,
+  preferredBreak,
   completed,
   done,
   next,
@@ -248,6 +342,10 @@ export function SessionResult({
   reduceMotion,
 }: {
   session: Session
+  receipt: CompletionReward | null
+  rest: RestBalance
+  onRest?: () => void
+  preferredBreak: BreakMinutes
   completed: boolean
   done: () => void
   next: () => void
@@ -256,21 +354,45 @@ export function SessionResult({
 }) {
   const work = session.kind === "work"
   const finishedFocus = work && completed
+  const [motionFinished, setMotionFinished] = useState(false)
+  const animateCompletion = finishedFocus && !reduceMotion && !motionFinished
+  const skipButton = useRef<HTMLButtonElement>(null)
+  const doneButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!animateCompletion) return
+    const timeout = window.setTimeout(() => {
+      if (document.activeElement === skipButton.current)
+        doneButton.current?.focus()
+      setMotionFinished(true)
+    }, 850)
+    return () => window.clearTimeout(timeout)
+  }, [animateCompletion])
+
   const scene = sceneFor(session.sceneId)
   const heading = work
     ? completed
       ? "Focus complete."
       : "Session ended."
-    : completed
-      ? "Break complete."
-      : "Break ended."
+    : "variant" in session
+      ? completed
+        ? "Retreat complete."
+        : "Retreat ended."
+      : completed
+        ? "Break complete."
+        : "Break ended."
   const description = finishedFocus
     ? session.task || session.minutes + " minutes of focus."
-    : "Take the next step whenever you’re ready."
+    : work
+      ? "You can stop here. Your earned XP and keepsakes stay with you."
+      : "Take the next step whenever you’re ready."
 
   return (
     <div className="result-layout">
-      <section className="result-art" aria-label={scene.name}>
+      <section
+        className="result-art"
+        aria-label={scene.name}
+        style={sceneColors(scene)}
+      >
         <SceneImage scene={scene} />
         <div className="result-art-caption">
           <LanternMark /> {scene.name}
@@ -279,13 +401,16 @@ export function SessionResult({
       <section className="result-panel">
         {finishedFocus ? (
           <m.div
+            key={animateCompletion ? "animated-seal" : "settled-seal"}
             className="result-seal"
             initial={
-              reduceMotion ? false : { opacity: 0, scale: 0.8, rotate: -9 }
+              animateCompletion
+                ? { opacity: 0.7, scale: 0.8, rotate: -9 }
+                : false
             }
             animate={{ opacity: 1, scale: 1, rotate: 0 }}
             transition={{
-              duration: reduceMotion ? 0 : timing.reward,
+              duration: animateCompletion ? timing.reward : 0,
               ease: "easeOut",
             }}
           >
@@ -303,13 +428,46 @@ export function SessionResult({
           </span>
         )}
         <h1 tabIndex={-1}>{heading}</h1>
+        {animateCompletion && (
+          <Action
+            ref={skipButton}
+            className="inline-action result-skip"
+            onClick={() => {
+              doneButton.current?.focus()
+              setMotionFinished(true)
+            }}
+          >
+            Skip animation
+          </Action>
+        )}
         <p className="result-description">{description}</p>
-        <PrimaryAction onClick={done} reduceMotion={reduceMotion}>
+        {finishedFocus && (
+          <p className="completion-note">{completionMessageFor(session.id)}</p>
+        )}
+        {finishedFocus && receipt && (
+          <CompletionRewards
+            key={animateCompletion ? "animated-rewards" : "settled-rewards"}
+            receipt={receipt}
+            minutes={session.minutes}
+            animated={animateCompletion}
+          />
+        )}
+        <PrimaryAction
+          ref={doneButton}
+          onClick={done}
+          reduceMotion={reduceMotion}
+        >
           Done <Check aria-hidden="true" />
         </PrimaryAction>
         {finishedFocus && (
           <div className="result-actions">
-            <BreakChoices onChoose={takeBreak} />
+            <BreakChoices onChoose={takeBreak} preferred={preferredBreak} />
+            <RestProgress
+              balance={rest}
+              award={receipt?.rest}
+              onRedeem={onRest}
+              animated={animateCompletion}
+            />
             <Action className="inline-action" onClick={next}>
               <Timer aria-hidden="true" /> Prepare another session
             </Action>

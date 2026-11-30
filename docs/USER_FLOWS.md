@@ -2,22 +2,23 @@
 
 ## First visit and mission reveal
 
-1. Land in the lobby with **Reveal** as the primary action. Flodoro rolls a work duration from 25 to 55 minutes by default. Settings, collection, and optional breaks are secondary. The user supplies their own real-world task.
-2. On **Reveal mission**, create a draft and draw a duration, mission, and scene. Present the result in a short reveal. **Skip reveal** settles the same draft immediately. With reduced motion, present the settled draft immediately.
+1. Land in the lobby with **Reveal mission** as the primary action. Flodoro rolls a work duration from 25 to 55 minutes by default. Settings, collection, and optional breaks are secondary. The user supplies their own real-world task.
+2. On **Reveal mission**, create a draft and draw a duration, mission, and scene. Open the sealed card in about half a second. **Skip animation** settles the same draft immediately. Quiet mode, reduced motion, and a disabled reveal setting all open the card instantly.
 3. Show the mission, scene, exact work duration, pause mode, and **Start focus**. Place **Reroll duration** and **Choose directly** near the values they affect. The user can go back to Ready without starting.
-4. **Reroll duration** updates the minutes only. **Choose directly** lets the user select a mission and scene immediately and saves that preference. With direct choice saved, the Ready button reads **Prepare focus** and opens a draft without a surprise animation. Return to surprise mode in settings.
+4. **Reroll** draws from the full range again. The result can repeat and the mission and scene stay in place. **Reveal again** replays the same mission, scene, and duration. **Choose directly** lets the user select a mission and scene immediately and saves that preference. With direct choice saved, the Ready button reads **Prepare focus** and opens a draft instantly. Preferences can restore surprise mode or restrict future draws to a preferred environment.
 5. **Start focus** starts the displayed duration and state. For a new work session after returning to Ready, the user explicitly prepares another draft.
 
 ## Settings before Start
 
-1. Show the saved range and pause mode on entry. Provide labeled minimum and maximum inputs in minutes, a hint about five-minute increments and the two-candidate minimum, and **Use default range** to restore 25–55. Provide clearly named Pausable and Unpausable choices. Explain that either mode can end early.
-2. **Save range** validates and saves the bounds. Eligible durations are multiples of five inside the inclusive bounds. For example, 12–24 offers 15 or 20, while 16–22 is rejected because it offers only 20. Saving a changed range refreshes and announces the duration of an open draft before the user can start. Selecting the pause mode saves it immediately without drawing again. Cancel or Escape discards unsaved range edits and returns focus to the opener.
+1. Show the saved range and pause mode on entry. Provide labeled minimum and maximum inputs for whole minutes from 1 to 240 and **Use default range** to restore 25–55. Provide clearly named Pausable and Unpausable choices. Explain that either mode can end early.
+2. **Save range** validates and saves the bounds. Every integer minute between the inclusive bounds is eligible. A range of 21–24 can return 21, 22, 23, or 24. A range of 37–37 always returns 37. Saving a changed range refreshes and announces the duration of an open draft before the user can start. Selecting the pause mode saves it immediately without drawing again. Cancel or Escape discards unsaved range edits and returns focus to the opener.
 3. Keep invalid inputs available for correction and identify the error next to the relevant fields. If both entries contribute to the problem, associate the message with both. Use the previous saved values until a valid save.
-4. The separate **Reduce motion** preference can take effect immediately. System reduced motion always applies, including when the in-app preference is off.
+4. **Motion** follows the system by default. **Reduce motion** and **Allow motion** explicitly override it. Quiet mode keeps the focus scene still and mutes completion alerts.
+5. **Preferences** also offers a preferred break, opt-in completion alerts, ambient audio controls, and a confirmed reset under **Local data**. Choose **Follow environment**, silence, or a soundscape override. Ambient audio starts on interaction during a running timer and pauses with the timer.
 
 ## Focus, pause, and early exit
 
-1. Start takes the user to the focus screen. Show the countdown, mission name, static scene, session mode, and **End session**. In Pausable mode show **Pause**. In Unpausable mode show an explicit Unpausable label and omit the pause control.
+1. Start takes the user to the focus screen. Show the countdown, mission name, scene, session mode, and **End session**. Small details appear at 25%, 50%, and 75% elapsed. Quiet mode keeps the background still. In Pausable mode show **Pause**. In Unpausable mode show an explicit Unpausable label and omit the pause control.
 2. **Pause** freezes the countdown and changes the label to **Resume**. A clear Paused status stays visible. **Resume** continues from the stored remainder. Focus stays on the corresponding control and the status changes announce once.
 3. **End session** opens a dialog asking whether to end. Focus **Keep session** first. Cancel or Escape restores focus to the trigger and leaves the session running or paused as before. If the timer reaches zero while the dialog is open, close it and show completion.
 4. Confirming before zero shows **Session ended** and **Done**. Return to Ready on Done. Keep earned XP and cosmetics and avoid judgemental copy, restart prompts, or partial awards.
@@ -25,16 +26,18 @@
 
 ## Completion and optional break
 
-1. Expiry shows **Focus complete**, the XP earned, current level progress, and any newly unlocked keepsake. Motion is brief and optional. The result and actions are immediately available. Save the reward as part of completion, so leaving or reloading before tapping a button preserves it.
-2. **Done** returns to the lobby. The user can also simply leave. Selecting a **5-, 10-, or 15-minute break** starts it and acknowledges the focus result. The same breaks are available from the lobby without completing a focus session.
+1. Expiry shows **Focus complete**, an encouraging message, the XP earned and its formula, and any level or keepsake milestones. The same receipt appears after a reload. The result and actions are immediately available. **Skip animation** settles the celebration, and quiet mode or reduced motion opens the static result.
+2. **Done** returns to the lobby. The user can also simply leave. Selecting a **5-, 10-, 15-, or 25-minute break** starts it and acknowledges the focus result. The same breaks are available from the lobby without completing a focus session.
 3. Show a distinct Break label, countdown, Pause or Resume, and **End break**. At expiry or after ending, show **Break complete** or **Break ended** with **Done**. Return to Ready without preparing or starting work automatically.
 4. The collection shows equipped and earned keepsakes and the thresholds for locked ones. Open it from Ready. Equip an earned keepsake or clear the slot, then return to Ready. The applied selection carries into the next work session.
+5. Read the Rest Progress balance on the result or lobby. **Visit Rest Retreat** opens a confirmation once a token is available. **Save for later** returns to the current screen. **Start Rest Retreat** spends one token, starts the Lakeside countdown, and leaves lifetime XP intact. **End break** remains available in the retreat.
+6. If configured, **Discover Your Focus Style** appears in Preferences outside active timers. The published form opens in a new tab. Closing the form or submitting it leaves the timer and rewards as they were.
 
 ## Recovery and edge cases
 
 | Situation | Expected behavior |
 | --- | --- |
-| Refresh before Start | Discard the draft and return to Ready with saved preferences. Starting another draft requires a fresh draw. |
+| Refresh before Start | Restore the revealed duration, mission, and scene. Unsubmitted task text stays in the current page. |
 | Running timer is hidden, suspended, or closed | Reconcile from the saved deadline on return. Restore the running state if time remains. Otherwise show the result and award any earned work XP once. |
 | Reload while paused | Restore the same remaining time and Paused state. Keep explicit Resume available. |
 | Refresh or reopen after a result | Show the unacknowledged result until the user chooses Done or starts a break from successful focus completion. Do not award XP again. |

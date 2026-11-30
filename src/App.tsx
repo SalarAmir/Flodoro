@@ -1,28 +1,55 @@
-import { useEffect, useState, useSyncExternalStore } from "react"
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { BookOpen, Focus, Settings2 } from "lucide-react"
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
-import { Collection } from "@/components/flodoro/collection"
+import { BetaFooter } from "@/components/flodoro/beta-footer"
+import { useAmbientPlayback } from "@/components/flodoro/ambient-playback"
 import { Lobby } from "@/components/flodoro/lobby"
+import { RestProgress } from "@/components/flodoro/rest-progress"
+import { useApplyTheme } from "@/components/theme-provider"
 import {
   Action,
   LanternMark,
   Screen,
+  timing,
   useMotionPreference,
 } from "@/components/flodoro/primitives"
-import {
-  keepsakes,
-  missions,
-  sampleProfile,
-  scenes,
-  type Keepsake,
-  type Mission,
-  type Scene,
-} from "@/components/flodoro/preview"
 import { FocusSession, SessionResult } from "@/components/flodoro/session"
+import {
+  closedReveal,
+  discover,
+  missionFor,
+  revealReducer,
+  sceneFor,
+  type Discovery,
+  type Scene,
+} from "@/lib/novelty"
+import { ambientTrack } from "@/lib/ambient"
+import { retreat } from "@/lib/environments"
 import { createBrowserTimerStore, TIMER_STORAGE_KEY } from "@/lib/timer-store"
-import { workRange, type BreakMinutes, type PauseMode } from "@/lib/timer"
-import { useTheme } from "@/components/theme-provider"
+import { workProperties } from "@/lib/analytics"
+import {
+  analyticsConsentScope,
+  betaConfig,
+  browserAnalytics,
+} from "@/lib/browser-beta"
+import { keepsakeFor, totalXp } from "@/lib/rewards"
+import {
+  workRange,
+  type BreakMinutes,
+  type DurationRange,
+  type PauseMode,
+} from "@/lib/timer"
+import { analyticsConsentFor, type Settings } from "@/lib/settings"
+import { primeCompletionSound } from "@/lib/session-alerts"
 import {
   Dialog,
   DialogContent,
@@ -31,112 +58,20 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Switch } from "@/components/ui/switch"
 
-const motionKey = "flodoro:reduce-motion"
-const themeOptions = ["system", "light", "dark"] as const
+const Preferences = lazy(() => import("@/components/flodoro/preferences"))
+const Collection = lazy(() => import("@/components/flodoro/collection"))
 
 type BrowseView = "lobby" | "collection"
 
-function readMotionPreference() {
-  try {
-    return localStorage.getItem(motionKey) === "true"
-  } catch {
-    return false
-  }
-}
-
-function Preferences({
-  reduceMotion,
-  setReduceMotion,
-}: {
-  reduceMotion: boolean
-  setReduceMotion: (value: boolean) => void
-}) {
-  const { theme, setTheme } = useTheme()
-
-  return (
-    <DialogContent className="fd-dialog">
-      <DialogHeader>
-        <DialogTitle>Preferences</DialogTitle>
-        <DialogDescription>
-          Adjust the appearance and motion of your space.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="preference-stack">
-        <fieldset>
-          <legend>Appearance</legend>
-          <div className="theme-options">
-            {themeOptions.map((option) => (
-              <label
-                key={option}
-                data-selected={theme === option}
-                className="capitalize"
-              >
-                <input
-                  type="radio"
-                  name="theme"
-                  value={option}
-                  checked={theme === option}
-                  onChange={() => setTheme(option)}
-                />
-                {option}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="motion-option">
-          <div>
-            <label id="reduce-motion-label" htmlFor="reduce-motion">
-              Reduce motion
-            </label>
-            <p id="motion-hint">
-              Your system’s reduced-motion setting also applies.
-            </p>
-          </div>
-          <Switch
-            id="reduce-motion"
-            aria-labelledby="reduce-motion-label"
-            checked={reduceMotion}
-            onCheckedChange={setReduceMotion}
-            aria-describedby="motion-hint"
-          />
-        </div>
-      </div>
-    </DialogContent>
-  )
-}
+type TimerStore = ReturnType<typeof createBrowserTimerStore>
 
 export function App() {
   const [timerStore] = useState(createBrowserTimerStore)
-  const { data, persistence } = useSyncExternalStore(
+  const snapshot = useSyncExternalStore(
     timerStore.subscribe,
     timerStore.getSnapshot
   )
-  const { timer, preferences: timerPreferences } = data
-  const [browseView, setBrowseView] = useState<BrowseView>("lobby")
-  const [hasNavigated, setHasNavigated] = useState(false)
-  const [preferences, setPreferences] = useState(false)
-  const [explicitReduction, setExplicitReduction] =
-    useState(readMotionPreference)
-  const reduceMotion = useMotionPreference(explicitReduction)
-
-  const [task, setTask] = useState("")
-  const [pendingMode, setPendingMode] = useState<{ mode: PauseMode } | null>(
-    null
-  )
-  const displayedMode = pendingMode?.mode ?? timerPreferences.mode
-  const [mission, setMission] = useState<Mission>(missions[0])
-  const [scene, setScene] = useState<Scene>(scenes[0])
-  const [equipped, setEquipped] = useState<Keepsake["id"] | null>(null)
-
-  const active =
-    timer.status === "running" || timer.status === "paused" ? timer : null
-  const result = timer.status === "completed" ? timer : null
-  const view = active ? "focus" : result ? "result" : browseView
-  const restoreFocus = hasNavigated || !!active || !!result
-  const equippedItem = keepsakes.find((item) => item.id === equipped)
-
   useEffect(() => {
     function refresh() {
       void timerStore.refresh()
@@ -144,7 +79,6 @@ export function App() {
     function storageChanged(event: StorageEvent) {
       if (event.key === TIMER_STORAGE_KEY || event.key === null) refresh()
     }
-
     refresh()
     window.addEventListener("storage", storageChanged)
     window.addEventListener("pageshow", refresh)
@@ -157,23 +91,215 @@ export function App() {
       document.removeEventListener("visibilitychange", refresh)
     }
   }, [timerStore])
+  return (
+    <Flodoro
+      key={snapshot.generation}
+      timerStore={timerStore}
+      snapshot={snapshot}
+    />
+  )
+}
+
+function Flodoro({
+  timerStore,
+  snapshot,
+}: {
+  timerStore: TimerStore
+  snapshot: ReturnType<TimerStore["getSnapshot"]>
+}) {
+  const {
+    data,
+    persistence,
+    lastStarted,
+    progression,
+    rest,
+    receipt,
+    history,
+    settings,
+  } = snapshot
+  const [pendingSettings, setPendingSettings] = useState<Partial<Settings>[]>(
+    []
+  )
+  const discoveryPreferences = Object.assign({}, settings, ...pendingSettings)
+  const analyticsConsent = analyticsConsentFor(
+    discoveryPreferences,
+    analyticsConsentScope
+  )
+  const [returning] = useState(snapshot.visited)
+  useEffect(() => {
+    void timerStore.dispatch({ type: "visit" })
+  }, [timerStore])
+  const { timer, preferences: timerPreferences } = data
+  const [browseView, setBrowseView] = useState<BrowseView>("lobby")
+  const [hasNavigated, setHasNavigated] = useState(false)
+  const [preferences, setPreferences] = useState(false)
+  const reduceMotion = useMotionPreference(discoveryPreferences.motion)
+  useApplyTheme(discoveryPreferences.theme)
+  const [reveal, updateReveal] = useReducer(revealReducer, closedReveal)
+  const [preparing, setPreparing] = useState(false)
+  const preparingRef = useRef(false)
+
+  const [task, setTask] = useState("")
+  const [pendingMode, setPendingMode] = useState<{ mode: PauseMode } | null>(
+    null
+  )
+  const displayedMode = pendingMode?.mode ?? timerPreferences.mode
+
+  const canAnimate =
+    discoveryPreferences.animateReveal &&
+    !discoveryPreferences.quietMode &&
+    !reduceMotion
+  const draft =
+    timer.status === "ready" && (!preparing || reveal.phase !== "closed")
+      ? {
+          mission: missionFor(
+            timer.discovery?.missionId ?? lastStarted?.missionId
+          ),
+          scene: sceneFor(
+            timer.discovery?.sceneId ??
+              discoveryPreferences.preferredSceneId ??
+              lastStarted?.sceneId ??
+              null
+          ),
+        }
+      : null
+  const opening = !!draft && reveal.phase === "opening" && canAnimate
+  const idleScene = sceneFor(
+    discoveryPreferences.preferredSceneId ?? lastStarted?.sceneId ?? null
+  )
+  const active =
+    timer.status === "running" || timer.status === "paused" ? timer : null
+  const result = timer.status === "completed" ? timer : null
+  const view = active ? "focus" : result ? "result" : browseView
+  const restoreFocus = hasNavigated || !!active || !!result
+  const equippedItem = keepsakeFor(progression.equippedId)
+  const ambient = discoveryPreferences.ambient
+  const activeScene = active ? sceneFor(active.session.sceneId) : null
+  const track = activeScene
+    ? ambientTrack(ambient, activeScene, discoveryPreferences.quietMode)
+    : null
+  const playback = useAmbientPlayback(
+    active?.status === "running" ? track : null,
+    ambient.muted ? 0 : ambient.volume
+  )
+
+  useEffect(() => {
+    if (reveal.phase !== "opening") return
+    const timeout = window.setTimeout(
+      () => updateReveal({ type: "settle" }),
+      canAnimate ? timing.unseal * 1000 : 0
+    )
+    return () => window.clearTimeout(timeout)
+  }, [reveal, canAnimate])
 
   function navigate(next: BrowseView) {
     setHasNavigated(true)
     setBrowseView(next)
   }
 
-  function setReduceMotion(value: boolean) {
-    setExplicitReduction(value)
+  function updateDiscoveryPreferences(changes: Partial<Settings>) {
+    if (timerStore.getSnapshot().generation !== snapshot.generation) return
+    if (changes.analyticsConsent === "granted") {
+      if (!analyticsConsentScope) return
+      changes = { ...changes, analyticsConsentScope }
+    }
+    if (changes.analyticsConsent === "declined") browserAnalytics.withdraw()
+    if (changes.sound)
+      primeCompletionSound({ ...discoveryPreferences, ...changes })
+    if (
+      changes.ambient &&
+      activeScene &&
+      !changes.ambient.muted &&
+      changes.ambient.volume &&
+      ambientTrack(changes.ambient, activeScene, discoveryPreferences.quietMode)
+    )
+      playback.arm()
+    setPendingSettings((current) => [...current, changes])
+    void timerStore.dispatch({ type: "settings", changes }).finally(() => {
+      setPendingSettings((current) =>
+        current.filter((item) => item !== changes)
+      )
+    })
+  }
+
+  function saveRange(range: DurationRange | null) {
+    void timerStore.dispatch({ type: "set-range", range })
+  }
+
+  async function prepareDiscovery(
+    selection?: Discovery,
+    fromResultId?: string
+  ) {
+    if (preparingRef.current) return
+    preparingRef.current = true
+    setPreparing(true)
     try {
-      localStorage.setItem(motionKey, String(value))
-    } catch {
-      // Preference still applies in this tab if storage is unavailable.
+      const previous = timerStore.getSnapshot()
+      const { directChoice, preferredSceneId } = discoveryPreferences
+      const { lastStarted } = previous
+      const picked =
+        selection ??
+        (directChoice
+          ? {
+              mission: missionFor(lastStarted?.missionId),
+              scene: sceneFor(preferredSceneId ?? lastStarted?.sceneId ?? null),
+            }
+          : discover({
+              lastStarted,
+              preferredSceneId,
+              recentMissions: previous.recentMissions,
+              random: Math.random,
+            }))
+      const discovery = {
+        missionId: picked.mission.id,
+        sceneId: picked.scene.id,
+      }
+      await timerStore.dispatch(
+        fromResultId
+          ? {
+              type: "acknowledge",
+              sessionId: fromResultId,
+              prepareNext: true,
+              discovery,
+            }
+          : { type: "prepare", discovery, replaceDiscovery: !!selection }
+      )
+      const latest = timerStore.getSnapshot()
+      if (
+        latest.generation !== previous.generation ||
+        latest.data.timer.status !== "ready"
+      )
+        return
+      const savedDiscovery = latest.data.timer.discovery ?? discovery
+      updateReveal({
+        type: "show",
+        discovery: {
+          mission: missionFor(savedDiscovery.missionId),
+          scene: sceneFor(savedDiscovery.sceneId),
+        },
+        animated: canAnimate && !directChoice && !selection,
+      })
+      if (previous.data.timer.status !== "ready" && !latest.persistence) {
+        browserAnalytics.capture(
+          "mission_revealed",
+          workProperties(
+            latest.data,
+            latest.data.timer.minutes,
+            savedDiscovery,
+            pendingMode?.mode ?? latest.data.preferences.mode
+          )
+        )
+      }
+    } finally {
+      preparingRef.current = false
+      setPreparing(false)
     }
   }
 
   function startFocus() {
-    if (timer.status !== "ready") return
+    if (timer.status !== "ready" || !draft || opening || preparing) return
+    primeCompletionSound(discoveryPreferences)
+    primeAmbience(draft.scene)
     setHasNavigated(true)
     void timerStore.dispatch({
       type: "start-work",
@@ -182,8 +308,8 @@ export function App() {
       range: workRange(timerPreferences),
       details: {
         task: task.trim(),
-        missionId: mission.id,
-        sceneId: scene.id,
+        missionId: draft.mission.id,
+        sceneId: draft.scene.id,
         keepsakeId: equippedItem?.id,
       },
     })
@@ -198,33 +324,66 @@ export function App() {
   }
 
   function startBreak(minutes: BreakMinutes) {
+    primeCompletionSound(discoveryPreferences)
+    const sceneId = result?.session.sceneId ?? draft?.scene.id ?? idleScene.id
+    primeAmbience(sceneFor(sceneId))
     setHasNavigated(true)
     void timerStore.dispatch({
       type: "start-break",
       minutes,
-      sceneId: result?.session.sceneId ?? scene.id,
+      sceneId,
       resultId: result?.session.id,
     })
   }
 
+  function primeAmbience(scene: Scene) {
+    if (
+      ambient.volume &&
+      !ambient.muted &&
+      ambientTrack(ambient, scene, discoveryPreferences.quietMode)
+    )
+      playback.arm()
+  }
+
+  function startRest() {
+    primeCompletionSound(discoveryPreferences)
+    primeAmbience(retreat)
+    setHasNavigated(true)
+    void timerStore.dispatch({
+      type: "start-rest",
+      resultId: result?.session.id,
+      redemptions: rest.redemptions,
+    })
+  }
+
   function control(type: "pause" | "resume" | "reset" | "end") {
+    if (type === "resume") {
+      primeCompletionSound(discoveryPreferences)
+      if (activeScene) primeAmbience(activeScene)
+    }
     if (active) void timerStore.dispatch({ type, sessionId: active.session.id })
   }
 
   function finish(prepareNext = false) {
     if (!result) return
     navigate("lobby")
-    void timerStore.dispatch({
-      type: "acknowledge",
-      sessionId: result.session.id,
-      prepareNext,
-    })
+    updateReveal({ type: "close" })
+    if (prepareNext) void prepareDiscovery(undefined, result.session.id)
+    else
+      void timerStore.dispatch({
+        type: "acknowledge",
+        sessionId: result.session.id,
+      })
   }
 
   return (
-    <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
+    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
       <LazyMotion features={domAnimation} strict>
-        <div className="app-frame" data-reduce-motion={reduceMotion}>
+        <div
+          className="app-frame"
+          data-reduce-motion={reduceMotion}
+          data-motion={discoveryPreferences.motion}
+        >
           <a className="skip-link" href="#main-content">
             Skip to content
           </a>
@@ -262,102 +421,190 @@ export function App() {
                 <DialogTrigger
                   render={
                     <Action
-                      className="icon-action header-preferences"
+                      className="header-preferences"
                       aria-label="Preferences"
                     />
                   }
                 >
                   <Settings2 aria-hidden="true" />
+                  <span>Preferences</span>
                 </DialogTrigger>
               </div>
             </header>
-            <Screen
-              key={view}
-              className={
-                view === "focus"
-                  ? "focus-shell"
-                  : view === "result"
-                    ? "result-shell"
-                    : undefined
+            <Suspense
+              fallback={
+                <main id="main-content" className="content-shell" tabIndex={-1}>
+                  <p role="status">Opening collection…</p>
+                </main>
               }
-              reduceMotion={reduceMotion}
-              focusOnMount={restoreFocus}
             >
-              {persistence && (
-                <p className="timer-storage-notice" role="status">
-                  Timer changes are temporary in this tab.
-                  {persistence === "last-saved" &&
-                    " Your last saved state may return after a reload."}
-                </p>
-              )}
-              {view === "lobby" && (
-                <Lobby
-                  task={task}
-                  setTask={setTask}
+              <Screen
+                key={view}
+                className={
+                  view === "focus"
+                    ? "focus-shell"
+                    : view === "result"
+                      ? "result-shell"
+                      : undefined
+                }
+                reduceMotion={reduceMotion || !!result}
+                focusOnMount={restoreFocus}
+              >
+                {persistence && (
+                  <p className="timer-storage-notice" role="status">
+                    Settings and progress changes are temporary in this tab.
+                    {persistence === "last-saved" &&
+                      " Your last saved state may return after a reload."}
+                  </p>
+                )}
+                {view === "lobby" && (
+                  <>
+                    <Lobby
+                      returning={returning}
+                      preferredBreak={discoveryPreferences.breakMinutes}
+                      task={task}
+                      setTask={setTask}
+                      timerPreferences={{
+                        ...timerPreferences,
+                        mode: displayedMode,
+                      }}
+                      setMode={selectMode}
+                      saveRange={saveRange}
+                      duration={timer.status === "ready" ? timer.minutes : null}
+                      discovery={draft}
+                      idleScene={idleScene}
+                      defaultMission={missionFor(lastStarted?.missionId)}
+                      preparing={preparing}
+                      opening={opening}
+                      directChoice={discoveryPreferences.directChoice}
+                      animateReveal={canAnimate}
+                      equipped={equippedItem}
+                      xp={totalXp(progression)}
+                      reveal={() => {
+                        void prepareDiscovery()
+                      }}
+                      skipReveal={() => updateReveal({ type: "settle" })}
+                      replayReveal={() => updateReveal({ type: "replay" })}
+                      reroll={() => {
+                        void timerStore.dispatch({ type: "reroll" })
+                      }}
+                      onChoose={(mission, scene) => {
+                        updateDiscoveryPreferences({ directChoice: true })
+                        void prepareDiscovery({ mission, scene })
+                      }}
+                      start={startFocus}
+                      takeBreak={startBreak}
+                      reduceMotion={reduceMotion}
+                    />
+                    <RestProgress
+                      balance={rest}
+                      onRedeem={persistence ? undefined : startRest}
+                    />
+                  </>
+                )}
+                {active && (
+                  <FocusSession
+                    key={active.session.id}
+                    timer={active}
+                    onPause={() => control("pause")}
+                    onResume={() => control("resume")}
+                    onReset={() => control("reset")}
+                    onEnd={() => control("end")}
+                    onDeadline={timerStore.refresh}
+                    quietMode={discoveryPreferences.quietMode}
+                    ambience={
+                      track && active.status === "running"
+                        ? {
+                            muted: ambient.muted,
+                            armed: playback.armed,
+                            unavailable: playback.unavailable,
+                            onPress: () => {
+                              if (ambient.muted)
+                                updateDiscoveryPreferences({
+                                  ambient: { ...ambient, muted: false },
+                                })
+                              else if (playback.armed)
+                                updateDiscoveryPreferences({
+                                  ambient: { ...ambient, muted: true },
+                                })
+                              else playback.arm()
+                            },
+                          }
+                        : undefined
+                    }
+                    reduceMotion={
+                      reduceMotion || discoveryPreferences.quietMode
+                    }
+                  />
+                )}
+                {result && (
+                  <SessionResult
+                    key={result.session.id}
+                    session={result.session}
+                    receipt={receipt}
+                    rest={rest}
+                    onRest={persistence ? undefined : startRest}
+                    preferredBreak={discoveryPreferences.breakMinutes}
+                    completed={result.outcome === "elapsed"}
+                    done={() => finish()}
+                    next={() => finish(true)}
+                    takeBreak={startBreak}
+                    reduceMotion={
+                      reduceMotion || discoveryPreferences.quietMode
+                    }
+                  />
+                )}
+                {view === "collection" && (
+                  <Collection
+                    profile={progression}
+                    history={history}
+                    equip={(id) => {
+                      void timerStore.dispatch({ type: "equip-keepsake", id })
+                    }}
+                    reduceMotion={reduceMotion}
+                  />
+                )}
+              </Screen>
+            </Suspense>
+            {!active && !result && (
+              <BetaFooter
+                consent={analyticsConsent}
+                canSaveChoice={!persistence}
+                setConsent={(analyticsConsent) =>
+                  updateDiscoveryPreferences({ analyticsConsent })
+                }
+              />
+            )}
+            <DialogContent className="fd-dialog">
+              <DialogHeader>
+                <DialogTitle>Preferences</DialogTitle>
+                <DialogDescription>
+                  Your settings and progress stay in this browser on this
+                  device.
+                </DialogDescription>
+              </DialogHeader>
+              <Suspense fallback={<p role="status">Opening preferences…</p>}>
+                <Preferences
+                  settings={{ ...discoveryPreferences, analyticsConsent }}
+                  updateSettings={updateDiscoveryPreferences}
                   timerPreferences={{
                     ...timerPreferences,
                     mode: displayedMode,
                   }}
+                  timerLocked={!!active || !!result}
+                  saveRange={saveRange}
                   setMode={selectMode}
-                  saveRange={(range) => {
-                    void timerStore.dispatch({ type: "set-range", range })
+                  analyticsAvailable={!!betaConfig.analytics && !persistence}
+                  questionnaireUrl={
+                    !active ? betaConfig.questionnaireUrl : null
+                  }
+                  clearData={() => {
+                    browserAnalytics.withdraw()
+                    void timerStore.dispatch({ type: "clear-data" })
                   }}
-                  duration={timer.status === "ready" ? timer.minutes : null}
-                  mission={mission}
-                  scene={scene}
-                  equipped={equippedItem}
-                  profile={sampleProfile}
-                  reveal={() => {
-                    void timerStore.dispatch({ type: "prepare" })
-                  }}
-                  reroll={() => {
-                    void timerStore.dispatch({ type: "reroll" })
-                  }}
-                  onChoose={(chosenMission, chosenScene) => {
-                    setMission(chosenMission)
-                    setScene(chosenScene)
-                    void timerStore.dispatch({ type: "prepare" })
-                  }}
-                  start={startFocus}
-                  takeBreak={startBreak}
-                  reduceMotion={reduceMotion}
                 />
-              )}
-              {active && (
-                <FocusSession
-                  key={active.session.id}
-                  timer={active}
-                  onPause={() => control("pause")}
-                  onResume={() => control("resume")}
-                  onReset={() => control("reset")}
-                  onEnd={() => control("end")}
-                  onDeadline={timerStore.refresh}
-                  reduceMotion={reduceMotion}
-                />
-              )}
-              {result && (
-                <SessionResult
-                  session={result.session}
-                  completed={result.outcome === "elapsed"}
-                  done={() => finish()}
-                  next={() => finish(true)}
-                  takeBreak={startBreak}
-                  reduceMotion={reduceMotion}
-                />
-              )}
-              {view === "collection" && (
-                <Collection
-                  profile={sampleProfile}
-                  equipped={equipped}
-                  equip={setEquipped}
-                  reduceMotion={reduceMotion}
-                />
-              )}
-            </Screen>
-            <Preferences
-              reduceMotion={explicitReduction}
-              setReduceMotion={setReduceMotion}
-            />
+              </Suspense>
+            </DialogContent>
           </Dialog>
         </div>
       </LazyMotion>

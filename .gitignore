@@ -10,7 +10,21 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage/
+.agents/
+.codex/
+.aws/
+.netlify/
+.playwright-mcp/
+playwright-report/
+test-results/
+.mcp.json
+.npmrc
+*.tmp
 *.local
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*

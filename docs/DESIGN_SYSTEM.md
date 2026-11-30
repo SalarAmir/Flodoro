@@ -37,17 +37,23 @@ Semantic variables live in `src/flodoro.css` and feed the existing Tailwind/shad
 | `LevelBadge`, `Meter`, and `KeepsakeSeal` | Compact progression, accessible bar semantics, and earned or locked cosmetics |
 | `Lobby` | Task, default or custom randomized range presentation, mode choice, reveal, reroll, and direct mission/scene selection |
 | `FocusSession` and `SessionResult` | Deadline-driven work and break clocks, neutral exit, and completion layout |
-| `Collection` and preferences | Sample progress, cosmetic equip preview, activity summary, appearance and motion |
+| `Collection` and preferences | Lifetime progress, persistent keepsake equipment, recent focus history, and local settings |
 
-Motion loads its DOM animation features through one shared provider. It uses a 120 ms press, 220 ms screen entry, 380 ms reveal and scene crossfade, and 480 ms reward, meter, and one-time focus lighting transitions. Animate opacity or transforms. The active scene settles and stays still. The system setting or in-app switch removes these transitions.
+Motion loads its DOM animation features through one shared provider. The envelope unseals in 520 ms. Scene details fade in at 25%, 50%, and 75% elapsed and stay in place between milestones. Animate opacity or transforms. Reduced motion removes transitions, quiet mode keeps the active scene static, and the reveal switch controls the envelope independently.
 
 ## Phase boundaries
 
-The timer engine drives work and breaks and saves timer preferences and session recovery data. Missions and collection details are still design fixtures. Novelty selection, reward accounting, and session history persistence belong to later phases.
+The timer drives work and breaks. The novelty engine supplies mission, environment, and completion copy. The [local persistence layer](PERSISTENCE.md) stores settings, recovery data, recent missions, completion receipts, and progression. The result uses a short Motion count-up, level accent, and a stamp for each new keepsake. Its actions and static XP value are available immediately.
 
 ## Artwork
 
-The three 1536 × 1024 scene illustrations were generated with the built-in ImageGen tool and saved as compressed JPEGs under `public/flodoro/`. Keep the main subject near the center for responsive crops. The app mark is `public/flodoro/mark.svg`.
+The active catalog uses original vector illustrations for Enchanted Forest, Moonlit Observatory, Cloud Workshop, and Lakeside Retreat. Each scene provides a surface, foreground, muted text, accent, accent foreground, and timer scrim through the same CSS variables. These variables scope to the illustrated panels. Form controls and navigation use the common application tokens. Decorative Motion details appear at timer milestones and settle without a loop. Quiet mode hides them, and reduced motion applies the static milestone state.
+
+Rest Progress uses the existing meter, paper surface, and confirmation dialog. Unlocks pair a ticket icon with readable status text. Completion's **Skip animation** also settles the Rest Progress animation. The retreat shares the focus countdown layout and offers a skip action during its entrance.
+
+### Earlier artwork
+
+The earlier three 1536 × 1024 scene illustrations were generated with ImageGen and are preserved as JPEGs and WebP variants under `public/flodoro/`. The greenhouse JPEG remains the social preview. The app mark is `public/flodoro/mark.svg`.
 
 | Environment | File |
 | --- | --- |

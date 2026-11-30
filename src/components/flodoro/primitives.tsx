@@ -1,18 +1,32 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react"
-import { Compass, Leaf, Lamp, type LucideIcon } from "lucide-react"
-import { useReducedMotion } from "motion/react"
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from "react"
+import { Compass, Flag, Gem, Leaf, Lamp, type LucideIcon } from "lucide-react"
 import * as m from "motion/react-m"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { cn } from "@/lib/utils"
-import type { Keepsake, Scene } from "./preview"
+import type { Scene } from "@/lib/novelty"
+import type { MotionPreference } from "@/lib/settings"
+import { levelProgress, type Keepsake } from "@/lib/rewards"
 
 type ActionProps = Omit<ComponentProps<typeof Button>, "className"> & {
   className?: string
 }
 
-export const timing = { press: 0.12, screen: 0.22, reveal: 0.38, reward: 0.48 }
+export const timing = {
+  press: 0.12,
+  screen: 0.22,
+  reveal: 0.38,
+  unseal: 0.52,
+  reward: 0.48,
+}
 
 export function LanternMark({ className }: { className?: string }) {
   return (
@@ -96,32 +110,88 @@ export function Screen({
 export function SceneImage({
   scene,
   className,
+  sizes = "(max-width: 56rem) 768px, 1200px",
 }: {
   scene: Scene
   className?: string
+  sizes?: string
 }) {
+  const src = import.meta.env.BASE_URL + scene.image
+  if (scene.image.endsWith(".svg")) {
+    return (
+      <img
+        className={cn("scene-image", className)}
+        src={src}
+        alt=""
+        width="1536"
+        height="1024"
+      />
+    )
+  }
+  const stem = src.slice(0, -".jpg".length)
   return (
-    <img
-      className={cn("scene-image", className)}
-      src={import.meta.env.BASE_URL + scene.image}
-      alt=""
-      width="1536"
-      height="1024"
-    />
+    <picture>
+      <source
+        type="image/webp"
+        srcSet={`${stem}-768.webp 768w, ${stem}.webp 1536w`}
+        sizes={sizes}
+      />
+      <img
+        className={cn("scene-image", className)}
+        src={src}
+        alt=""
+        width="1536"
+        height="1024"
+      />
+    </picture>
   )
 }
 
-export function LevelBadge({ level, xp }: { level: number; xp: number }) {
+export function sceneColors(scene: Scene): CSSProperties {
+  const { background, surface, ink, muted, accent, accentInk, scrim } =
+    scene.palette
+  return {
+    "--forest": background,
+    "--forest-ink": ink,
+    "--forest-muted": muted,
+    "--brass": accent,
+    "--brass-ink": accentInk,
+    "--brass-hover": `color-mix(in srgb, ${accent} 85%, white)`,
+    "--scene-surface": surface,
+    "--scene-scrim": scrim,
+    "--scene-focus": scene.focusPosition,
+  } as CSSProperties
+}
+
+export function LevelBadge({
+  xp,
+  showProgress = false,
+  reduceMotion,
+}: {
+  xp: number
+  showProgress?: boolean
+  reduceMotion?: boolean
+}) {
+  const { level, earned, required } = levelProgress(xp)
   return (
-    <span className="level-badge">
+    <div className="level-badge" data-progress={showProgress}>
       <span className="level-icon">
         <Compass aria-hidden="true" />
       </span>
       <span className="level-badge-copy">
         <strong>Level {level}</strong>
-        <small>{xp} XP</small>
+        <small>{xp.toLocaleString()} XP</small>
       </span>
-    </span>
+      {showProgress && (
+        <Meter
+          className="level-badge-meter"
+          label={"XP toward Level " + (level + 1)}
+          value={earned}
+          max={required}
+          reduceMotion={reduceMotion}
+        />
+      )}
+    </div>
   )
 }
 
@@ -163,6 +233,8 @@ const keepsakeIcons: Record<Keepsake["id"], LucideIcon> = {
   leaf: Leaf,
   lantern: Lamp,
   compass: Compass,
+  prism: Gem,
+  pennant: Flag,
 }
 
 export function KeepsakeSeal({
@@ -186,7 +258,21 @@ export function KeepsakeSeal({
   )
 }
 
-export function useMotionPreference(explicit: boolean) {
-  const systemPreference = useReducedMotion()
-  return explicit || systemPreference === true
+const motionQuery = "(prefers-reduced-motion: reduce)"
+
+function subscribeToSystemMotion(change: () => void) {
+  const media = window.matchMedia(motionQuery)
+  media.addEventListener("change", change)
+  return () => media.removeEventListener("change", change)
+}
+
+export function useMotionPreference(preference: MotionPreference) {
+  const systemPreference = useSyncExternalStore(
+    subscribeToSystemMotion,
+    () => window.matchMedia(motionQuery).matches,
+    () => false
+  )
+  return (
+    preference === "reduce" || (preference === "system" && systemPreference)
+  )
 }

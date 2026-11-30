@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   BREAK_MINUTES,
   DEFAULT_RANGE,
-  MAX_MINUTES,
+  MAX_FOCUS_RANGE_MINUTES,
   MINUTE_MS,
   countdownParts,
   drawDuration,
@@ -57,21 +57,25 @@ describe("duration selection", () => {
     expect(drawDuration(DEFAULT_RANGE, () => 0)).toBe(25)
     expect(drawDuration(DEFAULT_RANGE, () => 0.9999999999999999)).toBe(55)
     const counts = new Map<number, number>()
-    for (let index = 0; index < 700; index++) {
-      const duration = drawDuration(DEFAULT_RANGE, () => (index + 0.5) / 700)!
+    for (let index = 0; index < 3100; index++) {
+      const duration = drawDuration(DEFAULT_RANGE, () => (index + 0.5) / 3100)!
       counts.set(duration, (counts.get(duration) ?? 0) + 1)
     }
     expect([...counts]).toEqual(
-      [25, 30, 35, 40, 45, 50, 55].map((minutes) => [minutes, 100])
+      Array.from({ length: 31 }, (_, index) => [25 + index, 100])
     )
   })
 
-  it("uses only multiples of five inside inclusive custom bounds", () => {
-    expect(drawDuration({ min: 12, max: 24 }, () => 0)).toBe(15)
-    expect(drawDuration({ min: 12, max: 24 }, () => 0.999)).toBe(20)
-    expect(drawDuration({ min: 61, max: 77 }, () => 0)).toBe(65)
-    expect(drawDuration({ min: 61, max: 77 }, () => 0.999)).toBe(75)
-    expect(drawDuration({ min: 5, max: 10 }, () => 0.999)).toBe(10)
+  it("selects each integer between inclusive custom bounds", () => {
+    expect(
+      Array.from({ length: 4 }, (_, index) =>
+        drawDuration({ min: 21, max: 24 }, () => (index + 0.5) / 4)
+      )
+    ).toEqual([21, 22, 23, 24])
+    expect(drawDuration({ min: 1, max: 13 }, () => 0)).toBe(1)
+    expect(
+      drawDuration({ min: 61, max: MAX_FOCUS_RANGE_MINUTES }, () => 0.999)
+    ).toBe(MAX_FOCUS_RANGE_MINUTES)
   })
 
   it.each([
@@ -79,11 +83,9 @@ describe("duration selection", () => {
     { min: -10, max: 20 },
     { min: 2.5, max: 18 },
     { min: 20, max: 15 },
-    { min: 20, max: 20 },
-    { min: 21, max: 24 },
-    { min: 16, max: 22 },
+    { min: 2, max: 18.5 },
     { min: 5, max: Infinity },
-    { min: 5, max: MAX_MINUTES + 1 },
+    { min: 5, max: MAX_FOCUS_RANGE_MINUTES + 1 },
   ])("rejects invalid range $min to $max before drawing", (range) => {
     const random = vi.fn()
     expect(validateRange(range)).toHaveProperty("error")
@@ -92,13 +94,7 @@ describe("duration selection", () => {
     expect(setup().send({ type: "set-range", range })).toBe(initialTimerData)
   })
 
-  it("rerolls uniformly among the other durations", () => {
-    expect(
-      Array.from({ length: 6 }, (_, index) =>
-        drawDuration(DEFAULT_RANGE, () => (index + 0.5) / 6, 40)
-      )
-    ).toEqual([25, 30, 35, 45, 50, 55])
-
+  it("rerolls from the entire range before Start, including the last roll", () => {
     const timer = setup()
     expect(timer.send({ type: "reroll" }).timer.status).toBe("idle")
     expect(timer.send({ type: "prepare" }).timer).toEqual({
@@ -107,8 +103,30 @@ describe("duration selection", () => {
     })
     expect(timer.send({ type: "reroll" }).timer).toEqual({
       status: "ready",
-      minutes: 30,
+      minutes: 25,
     })
+    timer.random.mockReturnValueOnce(0.999)
+    expect(timer.send({ type: "reroll" }).timer).toEqual({
+      status: "ready",
+      minutes: 55,
+    })
+    expect(timer.random).toHaveBeenCalledTimes(3)
+  })
+
+  it("draws and rerolls the only eligible duration when bounds match", () => {
+    const timer = setup()
+    const range = { min: 37, max: 37 }
+    timer.send({ type: "set-range", range })
+    expect(timer.send({ type: "prepare" }).timer).toEqual({
+      status: "ready",
+      minutes: 37,
+    })
+    timer.random.mockReturnValueOnce(0.999)
+    expect(timer.send({ type: "reroll" }).timer).toEqual({
+      status: "ready",
+      minutes: 37,
+    })
+    expect(timer.start().session.minutes).toBe(37)
     expect(timer.random).toHaveBeenCalledTimes(2)
   })
 
@@ -117,10 +135,10 @@ describe("duration selection", () => {
     timer.send({ type: "prepare" })
     expect(
       timer.send({ type: "set-range", range: { min: 61, max: 80 } }).timer
-    ).toEqual({ status: "ready", minutes: 65 })
+    ).toEqual({ status: "ready", minutes: 61 })
     expect(timer.send({ type: "set-mode", mode: "unpausable" }).timer).toEqual({
       status: "ready",
-      minutes: 65,
+      minutes: 61,
     })
     expect(timer.send({ type: "set-range", range: null }).timer).toEqual({
       status: "ready",

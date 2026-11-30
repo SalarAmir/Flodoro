@@ -1,9 +1,9 @@
 export const MINUTE_MS = 60_000
-export const STEP_MINUTES = 5
 export const DEFAULT_RANGE = { min: 25, max: 55 } as const
-export const BREAK_MINUTES = [5, 10, 15] as const
+export const BREAK_MINUTES = [5, 10, 15, 25] as const
+export const MAX_FOCUS_RANGE_MINUTES = 240
 
-// Leave room for any timestamp representable by a JavaScript Date.
+// Preserve previously saved sessions and rewards. This is the deadline arithmetic limit.
 export const MAX_MINUTES = Math.floor(
   (Number.MAX_SAFE_INTEGER - 8_640_000_000_000_000) / MINUTE_MS
 )
@@ -23,7 +23,7 @@ export type WorkDetails = Readonly<{
   keepsakeId?: string
 }>
 
-export type Session = Readonly<{ id: string }> &
+export type Session = Readonly<{ id: string; startedAt?: number }> &
   (
     | (Readonly<{ kind: "work"; minutes: number; mode: PauseMode }> &
         WorkDetails)
@@ -33,9 +33,21 @@ export type Session = Readonly<{ id: string }> &
         mode: "pausable"
         sceneId: string
       }>
+    | Readonly<{
+        kind: "break"
+        variant: "retreat"
+        minutes: number
+        mode: "pausable"
+        sceneId: typeof SPECIAL_REST.sceneId
+      }>
   )
 
-type Ready = Readonly<{ status: "ready"; minutes: number }>
+type DraftDiscovery = Pick<WorkDetails, "missionId" | "sceneId">
+type Ready = Readonly<{
+  status: "ready"
+  minutes: number
+  discovery?: DraftDiscovery
+}>
 type Running = Readonly<{
   status: "running"
   session: Session
@@ -69,7 +81,8 @@ export const initialTimerData: TimerData = {
 }
 
 export type TimerAction =
-  | { type: "sync" | "prepare" | "reroll" }
+  | { type: "sync" | "reroll" }
+  | { type: "prepare"; discovery?: DraftDiscovery; replaceDiscovery?: boolean }
   | { type: "set-range"; range: DurationRange | null }
   | { type: "set-mode"; mode: PauseMode }
   | {
@@ -85,8 +98,14 @@ export type TimerAction =
       sceneId: string
       resultId?: string
     }
+  | { type: "start-rest"; resultId?: string; redemptions: number }
   | { type: "pause" | "resume" | "reset" | "end"; sessionId: string }
-  | { type: "acknowledge"; sessionId: string; prepareNext?: boolean }
+  | {
+      type: "acknowledge"
+      sessionId: string
+      prepareNext?: boolean
+      discovery?: DraftDiscovery
+    }
 
 export type TimerInputs = {
   now: number
@@ -111,8 +130,7 @@ export function isWorkMinutes(value: unknown): value is number {
     typeof value === "number" &&
     Number.isSafeInteger(value) &&
     value > 0 &&
-    value <= MAX_MINUTES &&
-    value % STEP_MINUTES === 0
+    value <= MAX_MINUTES
   )
 }
 
@@ -131,35 +149,18 @@ export function validateRange({ min, max }: DurationRange) {
   }
   if (max < min)
     return { error: "The maximum must be at least the minimum." } as const
-  if (max > MAX_MINUTES)
-    return { error: "Enter a shorter maximum duration." } as const
-
-  const first = Math.ceil(min / STEP_MINUTES)
-  const count = Math.floor(max / STEP_MINUTES) - first + 1
-  if (count < 2)
+  if (max > MAX_FOCUS_RANGE_MINUTES)
     return {
-      error: "Include at least two five-minute options, such as 15–25.",
+      error: `The maximum cannot exceed ${MAX_FOCUS_RANGE_MINUTES} minutes.`,
     } as const
-  return { first, count } as const
+  return { count: max - min + 1 } as const
 }
 
-export function drawDuration(
-  range: DurationRange,
-  random: () => number,
-  except?: number
-) {
+export function drawDuration(range: DurationRange, random: () => number) {
   const options = validateRange(range)
   if ("error" in options) return null
-
-  const excludedSlot =
-    isWorkMinutes(except) && except >= range.min && except <= range.max
-      ? except / STEP_MINUTES - options.first
-      : null
-  const count = excludedSlot === null ? options.count : options.count - 1
   // The injected source follows Math.random's [0, 1) contract.
-  const slot = Math.floor(random() * count)
-  const index = excludedSlot !== null && slot >= excludedSlot ? slot + 1 : slot
-  return (options.first + index) * STEP_MINUTES
+  return Math.floor(random() * options.count) + range.min
 }
 
 export function remainingTime(timer: ActiveTimer, now: number) {
@@ -208,10 +209,10 @@ function resolveDeadline(timer: TimerState, now: number): TimerState {
 function prepare(
   preferences: TimerPreferences,
   random: () => number,
-  except?: number
+  discovery?: DraftDiscovery
 ): Ready | typeof idleTimer {
-  const minutes = drawDuration(workRange(preferences), random, except)
-  return minutes === null ? idleTimer : { status: "ready", minutes }
+  const minutes = drawDuration(workRange(preferences), random)
+  return minutes === null ? idleTimer : { status: "ready", minutes, discovery }
 }
 
 export function timerReducer(
@@ -228,12 +229,19 @@ export function timerReducer(
     case "sync":
       return current
     case "prepare":
+      if (
+        timer.status === "ready" &&
+        action.replaceDiscovery &&
+        action.discovery
+      ) {
+        return { preferences, timer: { ...timer, discovery: action.discovery } }
+      }
       return timer.status === "idle"
-        ? { preferences, timer: prepare(preferences, random) }
+        ? { preferences, timer: prepare(preferences, random, action.discovery) }
         : current
     case "reroll":
       return timer.status === "ready"
-        ? { preferences, timer: prepare(preferences, random, timer.minutes) }
+        ? { preferences, timer: prepare(preferences, random, timer.discovery) }
         : current
     case "set-range": {
       if (!inLobby || (action.range && "error" in validateRange(action.range)))
@@ -251,7 +259,9 @@ export function timerReducer(
         !sameRange(workRange(preferences), workRange(nextPreferences))
       return {
         preferences: nextPreferences,
-        timer: needsNewDraw ? prepare(nextPreferences, random) : timer,
+        timer: needsNewDraw
+          ? prepare(nextPreferences, random, timer.discovery)
+          : timer,
       }
     }
     case "set-mode":
@@ -263,7 +273,10 @@ export function timerReducer(
         timer.status !== "ready" ||
         timer.minutes !== action.minutes ||
         preferences.mode !== action.mode ||
-        !sameRange(workRange(preferences), action.range)
+        !sameRange(workRange(preferences), action.range) ||
+        (timer.discovery &&
+          (timer.discovery.missionId !== action.details.missionId ||
+            timer.discovery.sceneId !== action.details.sceneId))
       )
         return current
       return {
@@ -272,6 +285,7 @@ export function timerReducer(
           {
             ...action.details,
             id: newId(),
+            startedAt: now,
             kind: "work",
             minutes: timer.minutes,
             mode: preferences.mode,
@@ -279,27 +293,39 @@ export function timerReducer(
           now
         ),
       }
-    case "start-break": {
+    case "start-break":
+    case "start-rest": {
       const fromResult =
         timer.status === "completed" &&
         timer.session.id === action.resultId &&
         timer.session.kind === "work" &&
         timer.outcome === "elapsed"
       if (
-        !isBreakMinutes(action.minutes) ||
+        (action.type === "start-break" && !isBreakMinutes(action.minutes)) ||
         (!fromResult && !(inLobby && action.resultId === undefined))
       )
         return current
       return {
         preferences,
         timer: running(
-          {
-            id: newId(),
-            kind: "break",
-            minutes: action.minutes,
-            mode: "pausable",
-            sceneId: action.sceneId,
-          },
+          action.type === "start-rest"
+            ? {
+                id: newId(),
+                startedAt: now,
+                kind: "break",
+                variant: "retreat",
+                minutes: SPECIAL_REST.minutes,
+                mode: "pausable",
+                sceneId: SPECIAL_REST.sceneId,
+              }
+            : {
+                id: newId(),
+                startedAt: now,
+                kind: "break",
+                minutes: action.minutes,
+                mode: "pausable",
+                sceneId: action.sceneId,
+              },
           now
         ),
       }
@@ -310,7 +336,7 @@ export function timerReducer(
         ? {
             preferences,
             timer: action.prepareNext
-              ? prepare(preferences, random)
+              ? prepare(preferences, random, action.discovery)
               : idleTimer,
           }
         : current
@@ -360,3 +386,4 @@ export function timerReducer(
       return current
   }
 }
+import { SPECIAL_REST } from "./rest"

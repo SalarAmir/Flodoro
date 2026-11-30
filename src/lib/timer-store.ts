@@ -5,22 +5,68 @@ import {
   isBreakMinutes,
   isPauseMode,
   isWorkMinutes,
-  sameRange,
   timerReducer,
   validateRange,
   workRange,
   type Session,
   type TimerAction,
   type TimerData,
+  type TimerInputs,
   type TimerState,
 } from "./timer"
+import { missionFor, sceneFor, type DiscoveryHistory } from "./novelty"
+import { captureTransition, type AnalyticsTransition } from "./analytics"
+import { analyticsConsentScope, browserAnalytics } from "./browser-beta"
+import {
+  readDiscovery,
+  recordFocus,
+  restoreHistory,
+  RECENT_MISSION_LIMIT,
+  type FocusHistoryEntry,
+} from "./history"
+import {
+  analyticsConsentFor,
+  defaultSettings,
+  migrateSettings,
+  restoreSettings,
+  type Settings,
+} from "./settings"
+import { playCompletionAlert } from "./session-alerts"
+import {
+  addRestAward,
+  initialRestBalance,
+  redeemRest,
+  restAward,
+  restoreRestBalance,
+  SPECIAL_REST,
+  type RestBalance,
+} from "./rest"
+import {
+  awardCompletion,
+  equipKeepsake,
+  initialProgression,
+  restoreProgression,
+  restoreReceipt,
+  type CompletionReward,
+  type KeepsakeId,
+  type Progression,
+} from "./rewards"
 
 export const TIMER_STORAGE_KEY = "flodoro:timer"
-const VERSION = 1
+const VERSION = 2
+const LEGACY_KEYS = [
+  "theme",
+  "flodoro:reduce-motion",
+  "flodoro:discovery",
+] as const
 
 type TimerEnvironment = {
   read: () => string | null
   write: (value: string) => void
+  legacy?: () => { settings: Settings; visited: boolean }
+  removeLegacy?: () => void
+  onElapsed?: (session: Session, settings: Settings) => void
+  onCommit?: (settings: Settings, change?: AnalyticsTransition) => void
   withLock?: (work: () => void) => Promise<void>
   now: () => number
   random: () => number
@@ -44,6 +90,24 @@ function decodeSession(value: unknown): Session | null {
   )
     return null
   const { id, sceneId } = value
+  const start = timeValue(value.startedAt) ? { startedAt: value.startedAt } : {}
+  if (value.kind === "break" && value.variant === "retreat") {
+    if (
+      !isWorkMinutes(value.minutes) ||
+      value.mode !== "pausable" ||
+      sceneId !== SPECIAL_REST.sceneId
+    )
+      return null
+    return {
+      kind: "break",
+      variant: "retreat",
+      ...start,
+      id,
+      minutes: value.minutes,
+      mode: "pausable",
+      sceneId: SPECIAL_REST.sceneId,
+    }
+  }
   if (
     value.kind === "break" &&
     isBreakMinutes(value.minutes) &&
@@ -51,6 +115,7 @@ function decodeSession(value: unknown): Session | null {
   ) {
     return {
       kind: "break",
+      ...start,
       id,
       minutes: value.minutes,
       mode: "pausable",
@@ -67,6 +132,7 @@ function decodeSession(value: unknown): Session | null {
     return null
   return {
     kind: "work",
+    ...start,
     id,
     sceneId,
     minutes: value.minutes,
@@ -78,8 +144,29 @@ function decodeSession(value: unknown): Session | null {
   }
 }
 
-function decodeTimer(value: unknown): TimerState {
+function decodeTimer(
+  value: unknown,
+  range: ReturnType<typeof workRange>
+): TimerState {
   if (!record(value)) return idleTimer
+  if (
+    value.status === "ready" &&
+    isWorkMinutes(value.minutes) &&
+    value.minutes >= range.min &&
+    value.minutes <= range.max
+  ) {
+    const discovery = readDiscovery(value.discovery)
+    return {
+      status: "ready",
+      minutes: value.minutes,
+      discovery: discovery
+        ? {
+            missionId: missionFor(discovery.missionId).id,
+            sceneId: sceneFor(discovery.sceneId).id,
+          }
+        : undefined,
+    }
+  }
   const session = decodeSession(value.session)
   if (!session) return idleTimer
   const durationMs = session.minutes * MINUTE_MS
@@ -127,10 +214,54 @@ function decodeTimer(value: unknown): TimerState {
   return idleTimer
 }
 
-function decodeSnapshot(raw: string | null): TimerData {
-  if (raw === null) return initialTimerData
+type SavedTimer = {
+  data: TimerData
+  recentMissions: readonly DiscoveryHistory[]
+  history: readonly FocusHistoryEntry[]
+  settings: Settings
+  visited: boolean
+  generation: string
+  progression: Progression
+  rest: RestBalance
+  receipt: CompletionReward | null
+}
+type StoreAction =
+  | TimerAction
+  | { type: "equip-keepsake"; id: KeepsakeId | null }
+  | { type: "settings"; changes: Partial<Settings> }
+  | { type: "visit" }
+  | { type: "clear-data" }
+
+const emptyTimer: SavedTimer = {
+  data: initialTimerData,
+  recentMissions: [],
+  history: [],
+  settings: defaultSettings,
+  visited: false,
+  generation: "",
+  progression: initialProgression,
+  rest: initialRestBalance,
+  receipt: null,
+}
+
+function workDiscovery(timer: TimerState): DiscoveryHistory | null {
+  if (!("session" in timer) || timer.session.kind !== "work") return null
+  return { missionId: timer.session.missionId, sceneId: timer.session.sceneId }
+}
+
+function decodeSnapshot(
+  raw: string | null,
+  legacy?: TimerEnvironment["legacy"]
+) {
+  if (raw === null) {
+    const previous = legacy?.()
+    return {
+      saved: previous ? { ...emptyTimer, ...previous } : emptyTimer,
+      migrate: !!previous?.visited,
+    }
+  }
   const parsed: unknown = JSON.parse(raw)
-  if (!record(parsed) || parsed.version !== VERSION)
+  if (!record(parsed) || (parsed.version !== 1 && parsed.version !== VERSION))
     throw new Error("Unsupported timer snapshot")
 
   const preferences = record(parsed.preferences) ? parsed.preferences : {}
@@ -142,20 +273,114 @@ function decodeSnapshot(raw: string | null): TimerData {
     typeof range.max === "number"
       ? { min: range.min, max: range.max }
       : null
-  return {
-    preferences: {
-      mode,
-      customRange:
-        bounds && !("error" in validateRange(bounds)) ? bounds : null,
+  const timerPreferences = {
+    mode,
+    customRange: bounds && !("error" in validateRange(bounds)) ? bounds : null,
+  } as const
+  const timer = decodeTimer(parsed.timer, workRange(timerPreferences))
+  const old = parsed.version === 1
+  const lastStarted = readDiscovery(parsed.lastStarted) ?? workDiscovery(timer)
+  const recentMissions = Array.isArray(parsed.recentMissions)
+    ? parsed.recentMissions
+        .slice(0, RECENT_MISSION_LIMIT)
+        .map(readDiscovery)
+        .filter((item) => item !== null)
+    : lastStarted
+      ? [lastStarted]
+      : []
+  const progression = restoreProgression(parsed.progression)
+  const saved: SavedTimer = {
+    data: {
+      preferences: timerPreferences,
+      timer,
     },
-    timer: decodeTimer(parsed.timer),
+    recentMissions,
+    history: restoreHistory(parsed.history),
+    settings: old
+      ? (legacy?.().settings ?? defaultSettings)
+      : restoreSettings(parsed.settings),
+    visited: old || parsed.visited === true,
+    generation: typeof parsed.generation === "string" ? parsed.generation : "",
+    progression,
+    rest: restoreRestBalance(parsed.rest),
+    receipt: restoreReceipt(parsed.receipt, timer, progression),
   }
+  return { saved, migrate: old }
 }
 
-function durableTimer(
-  timer: TimerState
-): Exclude<TimerState, { status: "ready" }> {
-  return timer.status === "ready" ? idleTimer : timer
+function applyAction(
+  saved: SavedTimer,
+  action: StoreAction,
+  inputs: TimerInputs,
+  allowReward = true,
+  allowRedemption = true
+) {
+  // Settle the deadline first. A command can consume an elapsed result in this
+  // same transaction, so capture its reward before applying that command.
+  const settled = timerReducer(saved.data, { type: "sync" }, inputs)
+  const elapsed =
+    settled.timer !== saved.data.timer && settled.timer.status === "completed"
+      ? settled.timer.session
+      : null
+  const reward =
+    elapsed && allowReward
+      ? awardCompletion(saved.progression, settled.timer)
+      : { progression: saved.progression, receipt: saved.receipt }
+  const gain =
+    reward.receipt && elapsed?.kind === "work"
+      ? restAward(saved.rest.points, elapsed.minutes)
+      : null
+  const rest = gain ? addRestAward(saved.rest, gain) : saved.rest
+  const redeemed =
+    action.type === "start-rest" && allowRedemption
+      ? redeemRest(rest, action.redemptions)
+      : null
+  const data =
+    action.type === "equip-keepsake" ||
+    action.type === "sync" ||
+    action.type === "settings" ||
+    action.type === "visit" ||
+    action.type === "clear-data" ||
+    (action.type === "start-rest" && !redeemed)
+      ? settled
+      : timerReducer(settled, action, inputs)
+
+  const started =
+    settled.timer.status === "ready" && data.timer.status === "running"
+      ? workDiscovery(data.timer)
+      : null
+  const history = elapsed
+    ? recordFocus(saved.history, settled.timer)
+    : data.timer !== settled.timer
+      ? recordFocus(saved.history, data.timer)
+      : saved.history
+  const next: SavedTimer = {
+    ...saved,
+    data,
+    rest: redeemed && data.timer !== settled.timer ? redeemed : rest,
+    recentMissions: started
+      ? [started, ...saved.recentMissions].slice(0, RECENT_MISSION_LIMIT)
+      : saved.recentMissions,
+    history,
+    settings:
+      action.type === "settings"
+        ? restoreSettings({ ...saved.settings, ...action.changes })
+        : saved.settings,
+    visited: action.type === "visit" || saved.visited,
+    progression:
+      action.type === "equip-keepsake" &&
+      (data.timer.status === "idle" || data.timer.status === "ready")
+        ? equipKeepsake(reward.progression, action.id)
+        : reward.progression,
+    receipt:
+      data.timer.status === "completed" &&
+      data.timer.session.id === reward.receipt?.sessionId
+        ? gain
+          ? { ...reward.receipt, rest: gain }
+          : reward.receipt
+        : null,
+  }
+  return { next, elapsed, specialRestUnlocked: !!gain?.tokens }
 }
 
 export function createTimerStore(environment: TimerEnvironment) {
@@ -163,20 +388,23 @@ export function createTimerStore(environment: TimerEnvironment) {
   const listeners = new Set<() => void>()
   let canPersist = withLock !== undefined
   let lastRaw: string | null | undefined
-  let lastSaved = initialTimerData
+  let lastSaved = emptyTimer
   let hasSaved = false
+  let needsMigration = false
 
   function readSaved() {
     const raw = read()
     if (raw !== lastRaw) {
-      lastSaved = decodeSnapshot(raw)
-      lastRaw = raw
       if (raw !== null) hasSaved = true
+      const decoded = decodeSnapshot(raw, environment.legacy)
+      lastSaved = decoded.saved
+      needsMigration = decoded.migrate
+      lastRaw = raw
     }
     return lastSaved
   }
 
-  let initialData = initialTimerData
+  let initialData = emptyTimer
   try {
     initialData = readSaved()
   } catch {
@@ -188,73 +416,184 @@ export function createTimerStore(environment: TimerEnvironment) {
     return hasSaved ? ("last-saved" as const) : ("temporary" as const)
   }
 
-  let snapshot = { data: initialData, persistence: persistenceNotice() }
+  function expose(saved: SavedTimer) {
+    return {
+      ...saved,
+      lastStarted: saved.recentMissions[0] ?? null,
+      persistence: persistenceNotice(),
+    }
+  }
+  let snapshot = expose(initialData)
 
-  function publish(data: TimerData) {
+  function publish(next: SavedTimer, change?: AnalyticsTransition) {
     const persistence = persistenceNotice()
+    environment.onCommit?.(
+      persistence ? defaultSettings : next.settings,
+      change
+    )
     if (
-      snapshot.data.timer === data.timer &&
-      snapshot.data.preferences === data.preferences &&
+      snapshot.data.timer === next.data.timer &&
+      snapshot.data.preferences === next.data.preferences &&
+      snapshot.recentMissions === next.recentMissions &&
+      snapshot.history === next.history &&
+      snapshot.settings === next.settings &&
+      snapshot.visited === next.visited &&
+      snapshot.generation === next.generation &&
+      snapshot.progression === next.progression &&
+      snapshot.rest === next.rest &&
+      snapshot.receipt === next.receipt &&
       snapshot.persistence === persistence
     )
       return
-    snapshot = { data, persistence }
+    snapshot = expose(next)
     for (const listener of listeners) listener()
   }
 
-  function inMemory(action: TimerAction) {
-    publish(timerReducer(snapshot.data, action, { now: now(), random, newId }))
+  function inMemory(action: StoreAction) {
+    if (action.type === "clear-data") {
+      publish({ ...emptyTimer, generation: newId() })
+      return
+    }
+    const timer = lastSaved.data.timer
+    const active = snapshot.data.timer
+    const shared = timer.status === "running" || timer.status === "paused"
+    const allowReward = !(
+      shared &&
+      "session" in active &&
+      timer.session.id === active.session.id
+    )
+    const { next, elapsed } = applyAction(
+      snapshot,
+      action,
+      { now: now(), random, newId },
+      allowReward,
+      false
+    )
+    publish(next)
+    if (elapsed && allowReward) environment.onElapsed?.(elapsed, next.settings)
   }
 
-  function transact(action: TimerAction) {
-    if (!canPersist) return inMemory(action)
+  function save(next: SavedTimer) {
+    const { data, ...metadata } = next
+    const raw = JSON.stringify({ version: VERSION, ...data, ...metadata })
+    write(raw)
+    lastRaw = raw
+    lastSaved = next
+    if (needsMigration) removeLegacy()
+    needsMigration = false
+    hasSaved = true
+  }
 
-    let latest: TimerData
+  function removeLegacy() {
     try {
-      latest = readSaved()
+      environment.removeLegacy?.()
     } catch {
-      canPersist = false
-      return inMemory(action)
+      /* The current snapshot takes precedence. */
     }
+  }
 
-    const inputs = { now: now(), random, newId }
-    const local = snapshot.data
-    const hasDraft =
-      latest.timer.status === "idle" && local.timer.status === "ready"
-    const staleDraft =
-      hasDraft &&
-      !sameRange(workRange(latest.preferences), workRange(local.preferences))
-    const base =
-      hasDraft && !staleDraft ? { ...latest, timer: local.timer } : latest
-    let next = timerReducer(base, action, inputs)
-    // A different tab saved a range. Reveal its draw before allowing a Start with it.
-    if (staleDraft && next.timer.status === "idle") {
-      next = timerReducer(next, { type: "prepare" }, inputs)
+  function transact(action: StoreAction, generation: string) {
+    if (!canPersist && action.type !== "clear-data") return inMemory(action)
+
+    let saved: SavedTimer
+    try {
+      saved = readSaved()
+    } catch {
+      if (action.type !== "clear-data") {
+        canPersist = false
+        return inMemory(action)
+      }
+      saved = snapshot
     }
-
-    const timer = durableTimer(next.timer)
-    if (timer !== latest.timer || next.preferences !== latest.preferences) {
-      const durable = { preferences: next.preferences, timer }
-      const raw = JSON.stringify({ version: VERSION, ...durable })
+    if (saved.generation !== generation) {
+      publish(saved)
+      return
+    }
+    if (action.type === "clear-data") {
+      const cleared = { ...emptyTimer, generation: newId() }
       try {
-        write(raw)
-        lastRaw = raw
-        lastSaved = durable
-        hasSaved = true
+        save(cleared)
+        canPersist = true
+        removeLegacy()
       } catch {
         canPersist = false
       }
+      publish(cleared)
+      return
     }
-    publish(next)
+
+    const latest = saved.data
+    const {
+      next: applied,
+      elapsed,
+      specialRestUnlocked,
+    } = applyAction(saved, action, {
+      now: now(),
+      random,
+      newId,
+    })
+    let next = applied
+
+    const { progression, receipt } = next
+    const { preferences, timer } = next.data
+    if (
+      timer !== latest.timer ||
+      preferences !== latest.preferences ||
+      progression !== saved.progression ||
+      next.rest !== saved.rest ||
+      receipt !== saved.receipt ||
+      next.history !== saved.history ||
+      next.settings !== saved.settings ||
+      next.visited !== saved.visited ||
+      (action.type === "visit" && needsMigration)
+    ) {
+      try {
+        save(next)
+      } catch {
+        canPersist = false
+        if (
+          action.type === "start-rest" &&
+          next.rest.redemptions !== saved.rest.redemptions
+        ) {
+          publish(saved)
+          return
+        }
+        if (elapsed)
+          next = {
+            ...next,
+            progression: saved.progression,
+            rest: saved.rest,
+            receipt: null,
+          }
+      }
+    }
+    publish(
+      next,
+      canPersist
+        ? {
+            action: action.type,
+            before: latest,
+            after: next.data,
+            elapsed,
+            specialRestUnlocked,
+            rewardIds: progression.unlockedIds.filter(
+              (id) => !saved.progression.unlockedIds.includes(id)
+            ),
+          }
+        : undefined
+    )
+    if (elapsed && canPersist) environment.onElapsed?.(elapsed, next.settings)
   }
 
-  async function dispatch(action: TimerAction) {
-    if (!canPersist || !withLock) return inMemory(action)
+  async function dispatch(action: StoreAction) {
+    if (!withLock || (!canPersist && action.type !== "clear-data"))
+      return inMemory(action)
+    const generation = snapshot.generation
     let entered = false
     try {
       await withLock(() => {
         entered = true
-        transact(action)
+        transact(action, generation)
       })
     } catch (error) {
       if (entered) throw error
@@ -280,6 +619,35 @@ export function createBrowserTimerStore() {
   return createTimerStore({
     read: () => window.localStorage.getItem(TIMER_STORAGE_KEY),
     write: (value) => window.localStorage.setItem(TIMER_STORAGE_KEY, value),
+    legacy: () => {
+      const [theme, motion, discovery] = LEGACY_KEYS.map((key) => {
+        try {
+          return window.localStorage.getItem(key)
+        } catch {
+          return null
+        }
+      })
+      return {
+        settings: migrateSettings(theme, motion, discovery),
+        visited: !!(theme || motion || discovery),
+      }
+    },
+    removeLegacy: () => {
+      for (const key of LEGACY_KEYS) {
+        try {
+          window.localStorage.removeItem(key)
+        } catch {
+          /* Version two ignores legacy keys. */
+        }
+      }
+    },
+    onElapsed: playCompletionAlert,
+    onCommit: (settings, change) => {
+      browserAnalytics.syncConsent(
+        analyticsConsentFor(settings, analyticsConsentScope)
+      )
+      if (change) captureTransition(browserAnalytics.capture, change)
+    },
     withLock: navigator.locks
       ? (work) => navigator.locks.request(TIMER_STORAGE_KEY, () => work())
       : undefined,

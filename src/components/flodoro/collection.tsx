@@ -8,21 +8,34 @@ import {
 } from "lucide-react"
 
 import { DialogTrigger } from "@/components/ui/dialog"
+import type { FocusHistoryEntry } from "@/lib/history"
+import { missionFor } from "@/lib/novelty"
+import {
+  BASE_FOCUS_XP,
+  XP_PER_FOCUS_MINUTE,
+  keepsakes,
+  levelProgress,
+  totalXp,
+  unlockDescription,
+  type KeepsakeId,
+  type Progression,
+} from "@/lib/rewards"
 import { Action, KeepsakeSeal, LevelBadge, Meter } from "./primitives"
-import { keepsakes, type Keepsake, type ProfilePreview } from "./preview"
 
-export function Collection({
+export default function Collection({
   profile,
-  equipped,
+  history,
   equip,
   reduceMotion,
 }: {
-  profile: ProfilePreview
-  equipped: Keepsake["id"] | null
-  equip: (id: Keepsake["id"] | null) => void
+  profile: Progression
+  history: readonly FocusHistoryEntry[]
+  equip: (id: KeepsakeId | null) => void
   reduceMotion: boolean
 }) {
-  const nextLevel = profile.level + 1
+  const xp = totalXp(profile)
+  const { level, earned, required } = levelProgress(xp)
+  const nextLevel = level + 1
 
   return (
     <>
@@ -40,16 +53,18 @@ export function Collection({
       </div>
       <div className="journal">
         <section className="journal-profile" aria-label="Level and XP">
-          <LevelBadge level={profile.level} xp={profile.xp} />
+          <LevelBadge xp={xp} />
           <div className="journal-level">
             <div>
               <strong>Journey to Level {nextLevel}</strong>
-              <span>{profile.levelXp} / 30 XP</span>
+              <span>
+                {earned.toLocaleString()} / {required.toLocaleString()} XP
+              </span>
             </div>
             <Meter
               label={"XP toward Level " + nextLevel}
-              value={profile.levelXp}
-              max={30}
+              value={earned}
+              max={required}
               from={0}
               reduceMotion={reduceMotion}
             />
@@ -62,26 +77,26 @@ export function Collection({
           <div className="section-heading">
             <h2 id="keepsakes-heading">Keepsakes</h2>
             <span>
-              {profile.unlocked.length} of {keepsakes.length} collected
+              {profile.unlockedIds.length} of {keepsakes.length} collected
             </span>
           </div>
           <ul className="keepsake-list">
             {keepsakes.map((item) => {
-              const locked = !profile.unlocked.includes(item.id)
-              const selected = equipped === item.id
+              const locked = !profile.unlockedIds.includes(item.id)
+              const selected = profile.equippedId === item.id
               return (
                 <li key={item.id}>
                   <KeepsakeSeal keepsake={item} locked={locked} />
                   <h3>{item.name}</h3>
                   {locked ? (
                     <span className="keepsake-locked">
-                      <Lock aria-hidden="true" /> Unlocks at {item.threshold} XP
+                      <Lock aria-hidden="true" /> {unlockDescription(item)}
                     </span>
                   ) : (
                     <Action
                       className="keepsake-action"
                       aria-pressed={selected}
-                      aria-label={(selected ? "Remove " : "Equip ") + item.name}
+                      aria-label={"Equip " + item.name}
                       onClick={() => equip(selected ? null : item.id)}
                     >
                       {selected && <Check aria-hidden="true" />}{" "}
@@ -96,20 +111,50 @@ export function Collection({
         <section className="journal-history" aria-labelledby="session-summary">
           <div className="section-heading">
             <h2 id="session-summary">Session summary</h2>
-            <span>Sample activity</span>
           </div>
           <dl>
             <div>
               <CalendarDays aria-hidden="true" />
               <dt>Completed sessions</dt>
-              <dd>{profile.sessions}</dd>
+              <dd>{profile.completedSessions.toLocaleString()}</dd>
             </div>
             <div>
               <Clock aria-hidden="true" />
-              <dt>Time in focus</dt>
-              <dd>{profile.minutes} min</dd>
+              <dt>Completed focus time</dt>
+              <dd>{profile.focusMinutes.toLocaleString()} min</dd>
             </div>
           </dl>
+          <p className="journal-xp-rule">
+            Earn {BASE_FOCUS_XP} XP plus {XP_PER_FOCUS_MINUTE} XP per minute
+            when you complete a focus session.
+          </p>
+          {history.length > 0 ? (
+            <details className="settings-section recent-focus">
+              <summary>Recent focus sessions</summary>
+              <ul>
+                {history.map((entry) => (
+                  <li key={entry.id}>
+                    <strong>{missionFor(entry.missionId).name}</strong>
+                    <span>
+                      {entry.outcome === "elapsed"
+                        ? `Completed · ${entry.minutes} min`
+                        : "Ended early"}
+                    </span>
+                    <time dateTime={new Date(entry.finishedAt).toISOString()}>
+                      {new Date(entry.finishedAt).toLocaleDateString(
+                        undefined,
+                        { month: "short", day: "numeric", year: "numeric" }
+                      )}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            <p className="journal-xp-rule">
+              Your completed and ended focus sessions will appear here.
+            </p>
+          )}
         </section>
       </div>
     </>
