@@ -11,10 +11,11 @@ Copy `.env.example` to `.env.local` to test locally, or set the same variables i
 | `VITE_POSTHOG_KEY` | Public PostHog project token beginning `phc_`. | Analytics stays off. Both PostHog values must be valid. |
 | `VITE_POSTHOG_HOST` | HTTPS origin of the project’s PostHog ingestion service, with no path, query, or credentials. Use the ingress for the project’s region or instance. | Analytics stays off. |
 | `VITE_FEEDBACK_URL` | HTTPS URL of the beta feedback form, with no embedded credentials. | Flodoro hides the feedback action. |
-| `VITE_QUESTIONNAIRE_URL` | HTTPS URL of the published Focus Style questionnaire. [Questions and setup](EXPERIENCE_ENHANCEMENTS.md#questionnaire) | Flodoro hides the questionnaire entry point. |
 | `VITE_PUBLIC_URL` | Canonical HTTPS site origin. Netlify production sets it to `https://flodoro.app`. | Local titles and sharing text remain available. Canonical URL and absolute social-image metadata are omitted. |
 
 Build with `npm run build` and serve `dist/` at the root of a stable HTTPS origin. Use `npm run preview` for a local production-build smoke test. Changing origins creates a separate browser storage area. [Deployment and official domain](DEPLOYMENT.md)
+
+The optional Focus Style questionnaire is local and needs no external configuration. [Onboarding and research options](ONBOARDING.md)
 
 ### PostHog
 

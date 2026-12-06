@@ -81,12 +81,19 @@ describe("timer analytics transitions", () => {
   function trackingFixture() {
     const browser = browserFixture()
     const capture = vi.fn<ReturnType<typeof createAnalytics>["capture"]>()
+    const analytics = {
+      capture,
+      onSessionStart: (properties) =>
+        capture("focus_session_started", properties),
+      onSessionComplete: (properties) =>
+        capture("focus_session_completed", properties),
+    } satisfies Parameters<typeof captureTransition>[0]
     const tab = () =>
       createTimerStore({
         ...browser.environment,
         onCommit: ({ analyticsConsent }, transition) => {
           if (analyticsConsent === "granted" && transition)
-            captureTransition(capture, transition)
+            captureTransition(analytics, transition)
         },
       })
     return { ...browser, tab, capture }

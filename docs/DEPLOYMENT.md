@@ -6,7 +6,7 @@ Flodoro is a static React, TypeScript, and Vite app. Netlify serves `dist/` buil
 
 Use Node.js 24 LTS. `.nvmrc` is shared by local development, GitHub Actions, and Netlify. Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. For a local canonical-metadata smoke test, supply `VITE_PUBLIC_URL=https://flodoro.app` at build time and serve `dist/` with `npm run preview`. [Node.js release lines](https://nodejs.org/en/about/previous-releases) · [Netlify Node dependency management](https://docs.netlify.com/build/configure-builds/manage-dependencies/)
 
-The project root is the site base. `netlify.toml` sets the build command to `npm run build`, the publish directory to `dist`, and the production metadata origin. The app changes views at `/`, so unknown paths can return 404. `robots.txt`, the one-page sitemap, and all illustrations use static paths. Vite's fingerprinted `/assets/` receive immutable caching. HTML and public illustrations use Netlify's default revalidation.
+The project root is the site base. `netlify.toml` sets the build command to `npm run build`, the publish directory to `dist`, the production metadata origin, and the exact `/app` and `/onboarding` entry-point rewrites. The public landing page is `/` and remains the only canonical sitemap entry. Unknown paths can return 404. `robots.txt`, the sitemap, and illustrations use static paths. Vite's fingerprinted `/assets/` receive immutable caching. HTML and public illustrations use Netlify's default revalidation.
 
 The policy limits scripts, fonts, and images to the site. Inline styles support Motion and the environment palette. HTTPS connections support the configured PostHog origin. Feedback and research use user-initiated external links and do not require iframes. The policy denies framing and blocks access to camera, microphone, geolocation, and payment APIs. Synthesized sound uses the browser audio engine and no microphone. [Netlify custom headers](https://docs.netlify.com/manage/routing/headers/)
 
@@ -20,9 +20,8 @@ All `VITE_` values are public. Use Netlify **Project configuration → Environme
 | `VITE_POSTHOG_KEY` | Project token for optional event ingestion | Optional, paired with host | Dedicated PostHog project's public `phc_` token | Production build variable |
 | `VITE_POSTHOG_HOST` | HTTPS event-ingestion origin | Optional, paired with key | PostHog project's region or self-hosted ingestion origin | Production build variable |
 | `VITE_FEEDBACK_URL` | Published feedback form | Optional | Form provider's public HTTPS share URL | Production build variable |
-| `VITE_QUESTIONNAIRE_URL` | Published nine-question research form | Optional | Published Tally or equivalent HTTPS share URL | Production build variable |
 
-Missing analytics settings leave analytics off. Confirm project IP handling, disable GeoIP enrichment, and test opt-in and withdrawal against the live provider before enabling it. Missing form URLs hide their links. Publish the questionnaire with the exact approved questions, no identifiers, and provider-owned confirmation. [Analytics](ANALYTICS.md) · [Questionnaire setup](EXPERIENCE_ENHANCEMENTS.md#questionnaire)
+Missing analytics settings leave analytics off. Confirm project IP handling, disable GeoIP enrichment, and test opt-in and withdrawal against the live provider before enabling it. A missing feedback URL hides the feedback link. Focus Style uses a local questionnaire and needs no form provider. [Analytics](ANALYTICS.md) · [Onboarding and future research integrations](ONBOARDING.md)
 
 ## Netlify Git connection
 

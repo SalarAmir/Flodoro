@@ -18,6 +18,8 @@ Version 1 timer snapshots still load. Migration brings over the former theme, re
 
 ## Recovery and coordination
 
+Optional onboarding uses a separate versioned `flodoro:onboarding` key with a completion or skip marker. Individual answers and the profile exist in memory only. Clearing local data also removes the marker. [Onboarding](ONBOARDING.md)
+
 - A running timer reconstructs its remainder from its absolute deadline. Paused time does not count. Reloading preserves the revealed draft or the started session's ID, mission, duration, and locked pause policy. Previously saved sessions, history, and XP above the new range cap remain readable.
 - A completion transition commits the terminal result, history, XP, and receipt together. Early exits record an outcome and leave awards intact. Reopening a completed result shows its saved receipt. An expired running timer may be reconciled at return, even if no tab was open at its deadline.
 - Rest Progress uses the same award ID ledger as XP. Redemption requires a current redemption count and a successful durable commit of the token balance and new break. A failed write preserves the saved token. Apps without coordinated local writes can still run ordinary breaks.

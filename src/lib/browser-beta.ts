@@ -1,14 +1,18 @@
-import { createAnalytics } from "./analytics"
+import {
+  captureTransition,
+  createAnalytics,
+  type AnalyticsTransition,
+} from "./analytics"
 import { readBetaConfig } from "./beta-config"
+import { firstMissionRequested, routeFor } from "./routes"
 
 export const betaConfig = readBetaConfig({
   VITE_POSTHOG_KEY: import.meta.env.VITE_POSTHOG_KEY,
   VITE_POSTHOG_HOST: import.meta.env.VITE_POSTHOG_HOST,
   VITE_FEEDBACK_URL: import.meta.env.VITE_FEEDBACK_URL,
-  VITE_QUESTIONNAIRE_URL: import.meta.env.VITE_QUESTIONNAIRE_URL,
 })
 // Increment when the data covered by the consent disclosure changes materially.
-const ANALYTICS_CONSENT_VERSION = 2
+const ANALYTICS_CONSENT_VERSION = 4
 export const analyticsConsentScope = betaConfig.analytics
   ? JSON.stringify([
       ANALYTICS_CONSENT_VERSION,
@@ -21,3 +25,20 @@ export const browserAnalytics = createAnalytics(betaConfig.analytics, {
   send: (url, options) => fetch(url, options),
   newId: () => crypto.randomUUID(),
 })
+
+export function captureBrowserTransition(change: AnalyticsTransition) {
+  captureTransition(browserAnalytics, change)
+  if (
+    change.action === "start-work" &&
+    change.before.timer.status === "ready" &&
+    change.after.timer.status === "running" &&
+    change.after.timer.session.kind === "work" &&
+    routeFor(window.location.pathname) === "app" &&
+    firstMissionRequested(window.location.search)
+  ) {
+    browserAnalytics.captureOnce("first_mission_started")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("mission")
+    window.history.replaceState(window.history.state, "", url)
+  }
+}

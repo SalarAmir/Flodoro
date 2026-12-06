@@ -3,13 +3,14 @@ import { createRoot } from "react-dom/client"
 
 import "./index.css"
 import "./flodoro.css"
-import App from "./App.tsx"
+import "./experience.css"
+import { Site } from "./Site"
 import { AppErrorBoundary } from "./components/flodoro/app-error-boundary"
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppErrorBoundary>
-      <App />
+      <Site />
     </AppErrorBoundary>
   </StrictMode>
 )

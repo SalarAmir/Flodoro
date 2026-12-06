@@ -31,7 +31,6 @@ describe("beta configuration", () => {
     expect(readBetaConfig({})).toEqual({
       analytics: null,
       feedbackUrl: null,
-      questionnaireUrl: null,
       publicUrl: null,
     })
     const { client, send, newId } = fixture(null)
@@ -39,24 +38,6 @@ describe("beta configuration", () => {
     client.capture("focus_session_started")
     expect(send).not.toHaveBeenCalled()
     expect(newId).not.toHaveBeenCalled()
-  })
-
-  it("accepts only a configured HTTPS questionnaire link and keeps analytics off", () => {
-    const url = "https://research.example.test/focus-style"
-    expect(readBetaConfig({ VITE_QUESTIONNAIRE_URL: url })).toMatchObject({
-      questionnaireUrl: url,
-      analytics: null,
-    })
-    for (const invalid of [
-      "/focus-style",
-      "http://research.example.test/form",
-      "javascript:void(0)",
-      "https://user:secret@research.example.test/form",
-    ]) {
-      expect(
-        readBetaConfig({ VITE_QUESTIONNAIRE_URL: invalid }).questionnaireUrl
-      ).toBeNull()
-    }
   })
 
   it("requires an ingestion origin and public project token, and validates link destinations", () => {
@@ -214,6 +195,60 @@ describe("analytics consent and transport", () => {
       $process_person_profile: false,
       $geoip_disable: true,
     })
+  })
+
+  it("uses the same consent gate for conversion hooks and sends no upgrade details", () => {
+    const { client, events } = fixture()
+    const work = { selected_duration_minutes: 37 }
+    client.onSessionStart(work)
+    client.onSessionComplete(work)
+    client.onUpgradeClick()
+    expect(events()).toEqual([])
+
+    client.syncConsent("granted")
+    client.onSessionStart(work)
+    client.onSessionComplete(work)
+    client.onUpgradeClick()
+    client.withdraw()
+    client.onUpgradeClick()
+    expect(events().map(({ event }) => event)).toEqual([
+      "app_opened",
+      "focus_session_started",
+      "focus_session_completed",
+      "upgrade_clicked",
+    ])
+    expect(events()[3].properties).toEqual({
+      $process_person_profile: false,
+      $geoip_disable: true,
+    })
+  })
+
+  it("captures route milestones once after consent and accepts only known CTA destinations", () => {
+    const { client, events } = fixture()
+    client.captureOnce("landing_viewed")
+    expect(events()).toEqual([])
+    client.syncConsent("granted")
+    client.captureOnce("landing_viewed")
+    client.captureOnce("landing_viewed")
+    client.capture("landing_cta_clicked", { destination: "onboarding" })
+    client.captureOnce("onboarding_completed")
+    const mixed = { destination: "some answer" } as unknown as {
+      destination: "app"
+    }
+    client.capture("landing_cta_clicked", mixed)
+    expect(events().map(({ event }) => event)).toEqual([
+      "app_opened",
+      "landing_viewed",
+      "landing_cta_clicked",
+      "onboarding_completed",
+      "landing_cta_clicked",
+    ])
+    expect(events()[2].properties.destination).toBe("onboarding")
+    expect(events()[3].properties).toEqual({
+      $process_person_profile: false,
+      $geoip_disable: true,
+    })
+    expect(events()[4].properties.destination).toBeUndefined()
   })
 
   it("aborts pending work and keeps sending off on a stale grant until withdrawal is saved", () => {

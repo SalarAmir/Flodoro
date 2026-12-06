@@ -15,8 +15,12 @@ import {
   type TimerState,
 } from "./timer"
 import { missionFor, sceneFor, type DiscoveryHistory } from "./novelty"
-import { captureTransition, type AnalyticsTransition } from "./analytics"
-import { analyticsConsentScope, browserAnalytics } from "./browser-beta"
+import type { AnalyticsTransition } from "./analytics"
+import {
+  analyticsConsentScope,
+  browserAnalytics,
+  captureBrowserTransition,
+} from "./browser-beta"
 import {
   readDiscovery,
   recordFocus,
@@ -646,7 +650,7 @@ export function createBrowserTimerStore() {
       browserAnalytics.syncConsent(
         analyticsConsentFor(settings, analyticsConsentScope)
       )
-      if (change) captureTransition(browserAnalytics.capture, change)
+      if (change) captureBrowserTransition(change)
     },
     withLock: navigator.locks
       ? (work) => navigator.locks.request(TIMER_STORAGE_KEY, () => work())

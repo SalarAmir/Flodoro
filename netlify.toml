@@ -5,6 +5,16 @@
 [context.production.environment]
   VITE_PUBLIC_URL = "https://flodoro.app"
 
+[[redirects]]
+  from = "/app"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/onboarding"
+  to = "/index.html"
+  status = 200
+
 [[headers]]
   for = "/*"
   [headers.values]

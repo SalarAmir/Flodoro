@@ -25,10 +25,18 @@ Work properties are `selected_duration_minutes`, `duration_range_min`, `duration
 | `focus_session_ended_early` | A work session is confirmed ended before expiry. | Work properties and `session_outcome: ended_early` |
 | `break_started` | An ordinary break or a confirmed Special Rest starts. | `selected_duration_minutes`, `theme_id` (`rest-retreat` for Special Rest) |
 | `reward_unlocked` | A new cosmetic is earned in the committed completion. One event per new cosmetic. | Completion properties and `reward_id` |
+| `upgrade_clicked` | The visitor opens the planned Flodoro+ pricing preview. | No product properties |
+| `landing_viewed` | The public landing is reached with consent, once per document. | No product properties |
+| `landing_cta_clicked` | The visitor activates a public CTA. | `destination` is `onboarding`, `focus`, or `app` |
+| `onboarding_started` | The questionnaire route is reached, once per document. | No product properties |
+| `onboarding_skipped` | The visitor uses Skip for now during questions. | No product properties |
+| `onboarding_completed` | The visitor confirms the ninth valid answer. | No product properties |
+| `focus_profile_viewed` | The local focus profile appears, once per document. | No product properties |
+| `first_mission_started` | The first-mission CTA led to an accepted work start. | No product properties |
 
-The timer store observes accepted transitions under its existing same-origin Web Lock. Refresh or a peer tab showing an already committed result emits no extra terminal or reward event. Draft reveal is captured where the app presents the draw. React renders and reveal animations emit no events on their own.
+The timer store calls `onSessionStart` and `onSessionComplete` for accepted transitions under its existing same-origin Web Lock. Refresh or a peer tab showing an already committed result emits no extra terminal or reward event. Draft reveal is captured where the app presents the draw. `onUpgradeClick` fires on the pricing preview trigger. React renders and reveal animations emit no events on their own.
 
-Rest token balances, audio settings, questionnaire clicks, answers, and submissions stay outside the event contract. The optional questionnaire opens directly with no referrer or app identifiers. Its provider handles the responses and decides what to retain. Existing consent gates also apply to retreat start events.
+Rest token balances, audio settings, individual questionnaire interactions, answers, and profile labels stay outside the event contract. The questionnaire runs locally. Existing consent gates also apply to all onboarding and retreat events.
 
 ## Measurement
 
@@ -37,11 +45,13 @@ Use PostHog Trends in total-event mode for action counts. For funnels, select un
 | Question | Measure | Interpretation |
 | --- | --- | --- |
 | Do visitors start? | In order, `app_opened` → `focus_session_started`. Report the share of opened analytics IDs that start. | Opted-in page conversion. It cannot establish conversion for all landings or individual visitors. An ID created by a re-grant in the same document has no second `app_opened`. |
+| Where do visitors leave onboarding? | Compare `landing_viewed`, `onboarding_started`, `onboarding_completed`, `focus_profile_viewed`, and `first_mission_started` within consenting documents. | Internal navigation retains the document ID. Refreshes start a separate document, and question-level answers and exits are outside the event set. |
 | Do they reveal? | `app_opened` → `mission_revealed`, then `mission_revealed` → `focus_session_started`. | Includes direct choice. This measures preparing a draft, with no implication about how long someone watched the animation. |
 | How often do they reroll? | Reroll event count divided by reveal count. Also report the share of reveal IDs that subsequently reroll. | The count ratio can exceed 100% because one draft can be rerolled several times. |
 | Do they complete? | Report same-document `focus_session_started` → `focus_session_completed`. Compare aggregate completions with starts and show early endings separately. | The funnel can miss completions recovered after reload. Aggregate counts are a volume ratio, with boundary effects when starts and completions fall in different periods. A true session-level completion rate would require linking individual work sessions, which this integration does not do. |
 | Do they use custom ranges? | Starts with `range_type: custom` divided by all tracked work starts. | Adoption among tracked starts. Use min and max buckets when comparing enough events. |
 | Do they choose unpausable mode? | Starts with `pause_policy: unpausable` divided by all tracked work starts. | Adoption among tracked starts. Comparing outcomes by mode is observational. |
 | Do they engage with rewards? | Count `reward_unlocked` by `reward_id`. Review feedback about rewards. | These are earned unlocks. Views and equipment actions are outside the event set. |
+| Do they explore Flodoro+? | Count `upgrade_clicked` events and compare with opted-in `app_opened` documents in the same window. | A click expresses interest in the preview. The preview has no checkout or purchase events. |
 | Do they return or recommend it? | Retention is unavailable. Ask an optional recommendation question in the feedback form if useful. | Anonymous opens are page documents, not unique people. Self-selected feedback describes respondents. |
 | Do they submit feedback? | Count completed form submissions and group them by category in the form provider. | Flodoro neither sees the form’s outcome nor joins responses to product events. |

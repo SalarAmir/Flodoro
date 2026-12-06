@@ -35,14 +35,7 @@ Title **Discover Your Focus Style**
 
 Description **Help us understand how people like to focus. Your answers won't change your timer yet.**
 
-The optional entry is in Preferences outside active timers. It links to one published external questionnaire in a new tab. Flodoro sends no task text, referrer, analytics ID, device ID, or answer data. The external provider handles responses for product research and confirms successful submissions. Flodoro displays no local submission confirmation and reads no answers.
-
-### Publish the hosted form
-
-1. In Tally or an equivalent provider, create one form with the title, description, and nine questions below. Add the privacy statement that participation is optional, answers are used for product research, and the named provider handles responses. Keep sign-in, email collection, sensitive information, and hidden identifier fields out of the form.
-2. Use nine single-choice blocks. Group them into three pages of three questions, enable the provider's progress bar, and retain Next and Back. Keep auto-jump, partial-submission capture, and saved respondent answers off. Use the provider's built-in thank-you page for submitted responses. [Tally multi-page forms](https://tally.so/help/how-to-create-a-multi-step-form) · [Tally form settings](https://tally.so/help/form-settings) · [Tally single-choice behavior](https://tally.so/help/faq)
-3. Publish the form and set `VITE_QUESTIONNAIRE_URL` to its HTTPS share URL without identifiers or prefills. Rebuild to expose the entry. With a blank or invalid value, Preferences omits it.
-4. Verify the exact answer list, single-choice behavior, mobile layout, keyboard navigation, Back behavior, and exit without submission against the published form. Send one test response and verify the provider confirms it and receives only the selected answers. Production configuration and live submission remain unverified until a published URL is available.
+The optional questionnaire now lives at `/onboarding` and is reachable from the public landing page and from Preferences outside active timers. Answers build a local profile and are then discarded when the user leaves that page. See [onboarding routes and integration options](ONBOARDING.md).
 
 ### Nine single-choice questions
 
@@ -60,7 +53,7 @@ The optional entry is in Preferences outside active timers. It links to one publ
 
 ## Configuration and privacy
 
-Existing optional PostHog and feedback settings use the same gates. A completion that earns a token adds `special_rest_unlocked: true` to the existing completion event. Special Rest starts use `break_started` with `theme_id: rest-retreat`. Each work session generates its completion event at most once. The app sends no questionnaire activity, audio settings, or Rest token counts to analytics. App state never receives a questionnaire response. [Analytics contract](ANALYTICS.md)
+Existing optional PostHog and feedback settings use the same gates. A completion that earns a token adds `special_rest_unlocked: true` to the existing completion event. Special Rest starts use `break_started` with `theme_id: rest-retreat`. Each work session generates its completion event at most once. Optional analytics covers onboarding milestones. Questionnaire answers, audio settings, and Rest token counts stay outside the event contract. [Analytics contract](ANALYTICS.md)
 
 The static build needs no audio host or new application service. Rest tokens rely on coordinated local writes. A browser that blocks storage or Web Locks can still use ordinary breaks. Physical audio output, screen-reader behavior, and physical mobile Safari remain part of hosted verification. Work, rest, and questionnaire test results are listed below.
 

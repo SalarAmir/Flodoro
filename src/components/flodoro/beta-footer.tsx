@@ -22,7 +22,7 @@ export function BetaFooter({
   canSaveChoice: boolean
   setConsent: (consent: AnalyticsConsent) => void
 }) {
-  const { analytics, feedbackUrl, questionnaireUrl } = betaConfig
+  const { analytics, feedbackUrl } = betaConfig
   const aboutButton = useRef<HTMLButtonElement>(null)
 
   function chooseAnalytics(choice: AnalyticsConsent) {
@@ -37,8 +37,8 @@ export function BetaFooter({
           <div>
             <h2 id="analytics-heading">Help improve Flodoro?</h2>
             <p>
-              Optional analytics shares basic timer and mission activity with
-              PostHog. Your task text stays in this browser.
+              Optional analytics shares basic timer, onboarding, and site
+              activity with PostHog. Your task text and answers stay here.
             </p>
           </div>
           <div className="beta-consent-actions">
@@ -83,12 +83,13 @@ export function BetaFooter({
               {analytics ? (
                 <p>
                   With your permission, Flodoro sends page opens, timer actions,
-                  mission and environment choices, cosmetic unlocks, and Special
-                  Rest unlocks to PostHog. Events include a random ID for this
-                  page load and the duration and pause settings where relevant.
-                  Task text stays local. PostHog receives connection details,
-                  including your IP address, when it receives a request. Change
-                  your choice in Preferences → Privacy at any time.
+                  mission and environment choices, cosmetic unlocks, Special
+                  Rest unlocks, onboarding milestones, and preview clicks to
+                  PostHog. Events include a random ID for this page load and the
+                  duration and pause settings where relevant. Task text stays
+                  local. PostHog receives connection details, including your IP
+                  address, when it receives a request. Change your choice in
+                  Preferences → Privacy at any time.
                 </p>
               ) : (
                 <p>Analytics is off for this version of Flodoro.</p>
@@ -105,16 +106,14 @@ export function BetaFooter({
                 </p>
               </section>
             )}
-            {questionnaireUrl && (
-              <section>
-                <h3>Focus Style research</h3>
-                <p>
-                  The optional questionnaire opens an external form. The form
-                  provider handles the answers you submit. Flodoro sends no app
-                  identifiers and uses no answers to change the timer.
-                </p>
-              </section>
-            )}
+            <section>
+              <h3>Focus Style questionnaire</h3>
+              <p>
+                The optional questionnaire builds a playful profile on the
+                current page. Answers stay in memory and disappear when you
+                leave. The browser remembers whether you finished or skipped.
+              </p>
+            </section>
           </DialogContent>
         </Dialog>
         {feedbackUrl && (

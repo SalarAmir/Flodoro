@@ -111,10 +111,12 @@ export function SceneImage({
   scene,
   className,
   sizes = "(max-width: 56rem) 768px, 1200px",
+  loading,
 }: {
   scene: Scene
   className?: string
   sizes?: string
+  loading?: "eager" | "lazy"
 }) {
   const src = import.meta.env.BASE_URL + scene.image
   if (scene.image.endsWith(".svg")) {
@@ -123,6 +125,7 @@ export function SceneImage({
         className={cn("scene-image", className)}
         src={src}
         alt=""
+        loading={loading}
         width="1536"
         height="1024"
       />
@@ -140,6 +143,7 @@ export function SceneImage({
         className={cn("scene-image", className)}
         src={src}
         alt=""
+        loading={loading}
         width="1536"
         height="1024"
       />

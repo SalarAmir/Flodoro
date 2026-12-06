@@ -22,6 +22,7 @@ import {
   requestNotifications,
 } from "@/lib/session-alerts"
 import { Action } from "./primitives"
+import { RouteLink } from "./route-link"
 
 function PreferenceSwitch({
   id,
@@ -224,7 +225,6 @@ export default function Preferences({
   setMode,
   clearData,
   analyticsAvailable,
-  questionnaireUrl,
 }: {
   settings: Settings
   updateSettings: (changes: Partial<Settings>) => void
@@ -234,7 +234,6 @@ export default function Preferences({
   setMode: (mode: PauseMode) => void
   clearData: () => void
   analyticsAvailable: boolean
-  questionnaireUrl: string | null
 }) {
   const [permission, setPermission] = useState(notificationPermission)
   const [requesting, setRequesting] = useState(false)
@@ -457,25 +456,16 @@ export default function Preferences({
           Mute ambience
         </Action>
       </details>
-      {questionnaireUrl && (
+      {!timerLocked && (
         <details className="settings-section">
           <summary>Discover Your Focus Style</summary>
           <p>
-            Help us understand how people like to focus. Your answers won&apos;t
-            change your timer yet.
+            Answer nine optional questions for a playful local profile. Your
+            answers stay on that page.
           </p>
-          <p>
-            Participation is optional. The external form provider handles your
-            answers for product research.
-          </p>
-          <a
-            className="beta-link"
-            href={questionnaireUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open questionnaire (new tab)
-          </a>
+          <RouteLink href="/onboarding?from=app">
+            Open focus style questionnaire
+          </RouteLink>
         </details>
       )}
       {analyticsAvailable && (
@@ -484,7 +474,7 @@ export default function Preferences({
           <PreferenceSwitch
             id="optional-analytics"
             label="Optional analytics"
-            description="Share basic timer and mission activity with PostHog. Task text stays in this browser. Turn this off to stop future sharing."
+            description="Share basic timer and site activity, including onboarding steps and preview clicks, with PostHog. Task text and questionnaire answers stay here. Turn this off to stop future sharing."
             checked={settings.analyticsConsent === "granted"}
             onChange={(enabled) =>
               updateSettings({

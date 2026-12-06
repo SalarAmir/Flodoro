@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import {
   ArrowRight,
+  ArrowUp,
   Compass,
   Dice5,
   Fingerprint,
@@ -202,7 +203,6 @@ function DirectChoice({
 }
 
 export function Lobby({
-  returning,
   preferredBreak,
   task,
   setTask,
@@ -228,7 +228,6 @@ export function Lobby({
   takeBreak,
   reduceMotion,
 }: {
-  returning: boolean
   preferredBreak: BreakMinutes
   task: string
   setTask: (task: string) => void
@@ -266,27 +265,100 @@ export function Lobby({
   const validation = bounds && validateRange(bounds)
   const rangeError =
     validation && "error" in validation ? validation.error : null
+  const rolledMinutes = revealed ? duration : null
+  const rangeLabel =
+    shownRange.min === shownRange.max
+      ? String(shownRange.min)
+      : shownRange.min + "–" + shownRange.max
+  const timerHint = range
+    ? "Save or cancel your custom range to continue."
+    : opening
+      ? "Opening your mission…"
+      : rolledMinutes === null
+        ? "Reveal your time before the clock starts."
+        : shownRange.min === shownRange.max
+          ? `${rolledMinutes} minutes. Your range has one possible duration.`
+          : `${rolledMinutes} minutes rolled from your ${rangeLabel}-minute range.`
 
   function closeRange() {
     setRange(null)
     rangeTrigger.current?.focus()
   }
 
+  function advanceFocus() {
+    if (range || preparing) return
+    if (revealed) start()
+    else if (opening) skipReveal()
+    else reveal()
+  }
+
   return (
     <>
       <div className="lobby-intro">
-        <div>
+        <div className="lobby-intro-copy">
           <span className="eyebrow">
-            <Leaf aria-hidden="true" /> Focus lobby
+            <Leaf aria-hidden="true" /> No signup required • Free in your
+            browser
           </span>
-          <h1 tabIndex={-1}>A little room to focus.</h1>
-          <p>
-            {returning
-              ? "Welcome back. Reveal a mission whenever you’re ready."
-              : "Reveal a mission to see how much time you rolled. Start whenever you’re ready."}
+          <h1 tabIndex={-1}>
+            A little room to focus—
+            <wbr />
+            without the burnout.
+          </h1>
+          <p className="lobby-lede">
+            Ditch rigid timers. Start a randomized focus session, settle into an
+            illustrated world, and earn rewards for every completed minute.
           </p>
         </div>
-        <LevelBadge xp={xp} showProgress reduceMotion={reduceMotion} />
+        <section
+          id="focus-timer"
+          className="lobby-timer"
+          aria-labelledby="lobby-timer-heading"
+          tabIndex={-1}
+        >
+          <div className="lobby-clock-row">
+            <div className="lobby-clock">
+              <h2 className="field-label" id="lobby-timer-heading">
+                <Dice5 aria-hidden="true" /> Random duration
+              </h2>
+              <strong className="duration-value" id="lobby-duration">
+                {rolledMinutes ?? rangeLabel} <span>min</span>
+              </strong>
+            </div>
+            {revealed && (
+              <Action
+                className="reroll-button"
+                onClick={reroll}
+                disabled={range !== null || preparing}
+                aria-describedby="lobby-duration"
+              >
+                <Shuffle aria-hidden="true" /> Reroll
+              </Action>
+            )}
+          </div>
+          <p className="lobby-timer-hint" id="lobby-timer-hint" role="status">
+            {timerHint}
+          </p>
+          <PrimaryAction
+            className="lobby-start"
+            onClick={advanceFocus}
+            disabled={range !== null}
+            aria-disabled={preparing || range !== null}
+            aria-describedby="lobby-timer-hint"
+            reduceMotion={reduceMotion}
+          >
+            {revealed
+              ? "Start focus"
+              : opening
+                ? "Skip reveal animation"
+                : "Start Focusing Now"}{" "}
+            <ArrowRight aria-hidden="true" />
+          </PrimaryAction>
+          <p className="lobby-save-note">
+            <Lock aria-hidden="true" /> Progress saves automatically in your
+            browser.
+          </p>
+        </section>
       </div>
       <div className="lobby-layout">
         <section
@@ -390,7 +462,7 @@ export function Lobby({
             <div className="mission-actions">
               {!revealed && !opening && (
                 <Action
-                  className="scene-primary"
+                  className="scene-secondary"
                   onClick={() => {
                     reveal()
                     caption.current?.focus()
@@ -439,6 +511,7 @@ export function Lobby({
         <section className="setup-panel" aria-labelledby="setup-heading">
           <div className="setup-heading">
             <h2 id="setup-heading">Set up your session</h2>
+            <LevelBadge xp={xp} showProgress reduceMotion={reduceMotion} />
           </div>
           <div className="setup-fields">
             <div className="setup-group">
@@ -457,7 +530,7 @@ export function Lobby({
             <div className="setup-group">
               <div className="field-head">
                 <span className="field-label">
-                  <Dice5 aria-hidden="true" /> Random duration
+                  <Dice5 aria-hidden="true" /> Duration range
                 </span>
                 <Action
                   ref={rangeTrigger}
@@ -476,38 +549,6 @@ export function Lobby({
                   <SlidersHorizontal aria-hidden="true" />{" "}
                   {customRange ? "Edit range" : "Custom range"}
                 </Action>
-              </div>
-              <div className="duration-box">
-                <div>
-                  <strong className="duration-value">
-                    {shownRange.min === shownRange.max
-                      ? shownRange.min
-                      : revealed
-                        ? duration
-                        : shownRange.min + "–" + shownRange.max}{" "}
-                    <span>min</span>
-                  </strong>
-                  <span className="duration-description">
-                    {shownRange.min === shownRange.max
-                      ? "Only one duration in this range"
-                      : revealed
-                        ? "Rolled from " +
-                          shownRange.min +
-                          "–" +
-                          shownRange.max +
-                          " min"
-                        : "Rolled before each session"}
-                  </span>
-                </div>
-                {revealed && (
-                  <Action
-                    className="reroll-button"
-                    onClick={reroll}
-                    disabled={range !== null || preparing}
-                  >
-                    <Shuffle aria-hidden="true" /> Reroll
-                  </Action>
-                )}
               </div>
               <div id="range-fields" hidden={!range}>
                 {range && (
@@ -626,14 +667,9 @@ export function Lobby({
               </p>
             </fieldset>
           </div>
-          <PrimaryAction
-            className="start-action"
-            disabled={!revealed || range !== null || preparing}
-            onClick={start}
-            reduceMotion={reduceMotion}
-          >
-            Start focus <ArrowRight aria-hidden="true" />
-          </PrimaryAction>
+          <a className="setup-return" href="#focus-timer">
+            Back to the timer <ArrowUp aria-hidden="true" />
+          </a>
         </section>
       </div>
       <div className="lobby-footer">

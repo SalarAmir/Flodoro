@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useReducer,
   useRef,
   useState,
@@ -12,6 +13,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { BetaFooter } from "@/components/flodoro/beta-footer"
 import { useAmbientPlayback } from "@/components/flodoro/ambient-playback"
+import { LandingDetails } from "@/components/flodoro/landing-details"
 import { Lobby } from "@/components/flodoro/lobby"
 import { RestProgress } from "@/components/flodoro/rest-progress"
 import { useApplyTheme } from "@/components/theme-provider"
@@ -35,6 +37,8 @@ import {
 import { ambientTrack } from "@/lib/ambient"
 import { retreat } from "@/lib/environments"
 import { createBrowserTimerStore, TIMER_STORAGE_KEY } from "@/lib/timer-store"
+import { ONBOARDING_STORAGE_KEY } from "@/lib/focus-style"
+import { firstMissionRequested } from "@/lib/routes"
 import { workProperties } from "@/lib/analytics"
 import {
   analyticsConsentScope,
@@ -66,8 +70,7 @@ type BrowseView = "lobby" | "collection"
 
 type TimerStore = ReturnType<typeof createBrowserTimerStore>
 
-export function App() {
-  const [timerStore] = useState(createBrowserTimerStore)
+export function App({ timerStore }: { timerStore: TimerStore }) {
   const snapshot = useSyncExternalStore(
     timerStore.subscribe,
     timerStore.getSnapshot
@@ -125,7 +128,6 @@ function Flodoro({
     discoveryPreferences,
     analyticsConsentScope
   )
-  const [returning] = useState(snapshot.visited)
   useEffect(() => {
     void timerStore.dispatch({ type: "visit" })
   }, [timerStore])
@@ -376,6 +378,16 @@ function Flodoro({
       })
   }
 
+  const prepareFirstMission = useEffectEvent(() => {
+    if (timerStore.getSnapshot().data.timer.status === "idle") {
+      void prepareDiscovery()
+    }
+  })
+
+  useEffect(() => {
+    if (firstMissionRequested(window.location.search)) prepareFirstMission()
+  }, [])
+
   return (
     <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
       <LazyMotion features={domAnimation} strict>
@@ -445,7 +457,9 @@ function Flodoro({
                     ? "focus-shell"
                     : view === "result"
                       ? "result-shell"
-                      : undefined
+                      : view === "lobby"
+                        ? "lobby-shell"
+                        : undefined
                 }
                 reduceMotion={reduceMotion || !!result}
                 focusOnMount={restoreFocus}
@@ -460,7 +474,6 @@ function Flodoro({
                 {view === "lobby" && (
                   <>
                     <Lobby
-                      returning={returning}
                       preferredBreak={discoveryPreferences.breakMinutes}
                       task={task}
                       setTask={setTask}
@@ -499,6 +512,9 @@ function Flodoro({
                     <RestProgress
                       balance={rest}
                       onRedeem={persistence ? undefined : startRest}
+                    />
+                    <LandingDetails
+                      onUpgradeClick={browserAnalytics.onUpgradeClick}
                     />
                   </>
                 )}
@@ -595,11 +611,13 @@ function Flodoro({
                   saveRange={saveRange}
                   setMode={selectMode}
                   analyticsAvailable={!!betaConfig.analytics && !persistence}
-                  questionnaireUrl={
-                    !active ? betaConfig.questionnaireUrl : null
-                  }
                   clearData={() => {
                     browserAnalytics.withdraw()
+                    try {
+                      window.localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+                    } catch {
+                      // The timer store handles its own storage fallback.
+                    }
                     void timerStore.dispatch({ type: "clear-data" })
                   }}
                 />

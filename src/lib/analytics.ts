@@ -16,6 +16,14 @@ type EventName =
   | "focus_session_ended_early"
   | "break_started"
   | "reward_unlocked"
+  | "upgrade_clicked"
+  | "landing_viewed"
+  | "landing_cta_clicked"
+  | "onboarding_started"
+  | "onboarding_skipped"
+  | "onboarding_completed"
+  | "focus_profile_viewed"
+  | "first_mission_started"
 
 type Properties = Readonly<{
   selected_duration_minutes?: number
@@ -28,6 +36,7 @@ type Properties = Readonly<{
   session_outcome?: "completed" | "ended_early"
   reward_id?: KeepsakeId
   special_rest_unlocked?: true
+  destination?: "app" | "focus" | "onboarding"
 }>
 
 function safeMinutes(value: unknown) {
@@ -60,6 +69,12 @@ function allowlistedProperties(properties: Properties) {
         ? session_outcome
         : undefined,
     reward_id: keepsakeFor(properties.reward_id)?.id,
+    destination:
+      properties.destination === "app" ||
+      properties.destination === "focus" ||
+      properties.destination === "onboarding"
+        ? properties.destination
+        : undefined,
   }
 }
 
@@ -71,6 +86,7 @@ export function createAnalytics(
   let connection: AbortController | null = null
   let opened = false
   let withdrawing = false
+  const captured = new Set<EventName>()
 
   function stop() {
     connection?.abort()
@@ -128,6 +144,20 @@ export function createAnalytics(
 
   return {
     capture,
+    captureOnce(event: EventName) {
+      if (!connection || captured.has(event)) return
+      captured.add(event)
+      capture(event)
+    },
+    onSessionStart(properties: Properties) {
+      capture("focus_session_started", properties)
+    },
+    onSessionComplete(properties: Properties) {
+      capture("focus_session_completed", properties)
+    },
+    onUpgradeClick() {
+      capture("upgrade_clicked")
+    },
     syncConsent,
     withdraw() {
       withdrawing = true
@@ -164,7 +194,14 @@ export type AnalyticsTransition = Readonly<{
 }>
 
 export function captureTransition(
-  capture: ReturnType<typeof createAnalytics>["capture"],
+  {
+    capture,
+    onSessionStart,
+    onSessionComplete,
+  }: Pick<
+    ReturnType<typeof createAnalytics>,
+    "capture" | "onSessionStart" | "onSessionComplete"
+  >,
   {
     action,
     before,
@@ -184,8 +221,7 @@ export function captureTransition(
       ...focus(elapsed),
       session_outcome: "completed",
     }
-    capture(
-      "focus_session_completed",
+    onSessionComplete(
       specialRestUnlocked ? { ...props, special_rest_unlocked: true } : props
     )
     for (const reward_id of rewardIds)
@@ -222,7 +258,7 @@ export function captureTransition(
     previous.status === "ready" &&
     next.status === "running"
   ) {
-    capture("focus_session_started", focus(session))
+    onSessionStart(focus(session))
   } else if (
     action === "pause" &&
     previous.status === "running" &&
