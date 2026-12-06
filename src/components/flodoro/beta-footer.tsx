@@ -17,22 +17,29 @@ export function BetaFooter({
   consent,
   canSaveChoice,
   setConsent,
+  publicPage = false,
 }: {
   consent: AnalyticsConsent
   canSaveChoice: boolean
   setConsent: (consent: AnalyticsConsent) => void
+  publicPage?: boolean
 }) {
   const { analytics, feedbackUrl } = betaConfig
   const aboutButton = useRef<HTMLButtonElement>(null)
+  const showConsent = !!analytics && canSaveChoice && consent === "unset"
 
   function chooseAnalytics(choice: AnalyticsConsent) {
-    aboutButton.current?.focus({ preventScroll: true })
+    const focusTarget =
+      aboutButton.current ?? document.getElementById("main-content")
+    focusTarget?.focus({ preventScroll: true })
     setConsent(choice)
   }
 
+  if (!publicPage && !showConsent && !feedbackUrl) return null
+
   return (
     <footer className="beta-footer">
-      {analytics && canSaveChoice && consent === "unset" && (
+      {showConsent && (
         <section className="beta-consent" aria-labelledby="analytics-heading">
           <div>
             <h2 id="analytics-heading">Help improve Flodoro?</h2>
@@ -50,72 +57,74 @@ export function BetaFooter({
         </section>
       )}
       <div className="beta-footer-links">
-        <Dialog>
-          <DialogTrigger ref={aboutButton} className="beta-link">
-            About and privacy
-          </DialogTrigger>
-          <DialogContent className="fd-dialog beta-about">
-            <DialogHeader>
-              <DialogTitle>About Flodoro</DialogTitle>
-              <DialogDescription>
-                A little room to focus, one mission at a time.
-              </DialogDescription>
-            </DialogHeader>
-            <section>
-              <h3>How it works</h3>
-              <p>
-                Reveal a mission and a random focus duration before you start.
-                Every whole minute from 25 to 55 is eligible by default. You can
-                set your own range and choose whether to allow pauses.
-              </p>
-            </section>
-            <section>
-              <h3>What stays in this browser</h3>
-              <p>
-                Flodoro saves settings, revealed durations and missions, active
-                sessions including their task text, recent history, XP,
-                keepsakes, Rest Progress, and tokens in this browser. Use
-                Preferences → Local data to clear Flodoro’s saved data.
-              </p>
-            </section>
-            <section>
-              <h3>Optional analytics</h3>
-              {analytics ? (
-                <p>
-                  With your permission, Flodoro sends page opens, timer actions,
-                  mission and environment choices, cosmetic unlocks, Special
-                  Rest unlocks, onboarding milestones, and preview clicks to
-                  PostHog. Events include a random ID for this page load and the
-                  duration and pause settings where relevant. Task text stays
-                  local. PostHog receives connection details, including your IP
-                  address, when it receives a request. Change your choice in
-                  Preferences → Privacy at any time.
-                </p>
-              ) : (
-                <p>Analytics is off for this version of Flodoro.</p>
-              )}
-            </section>
-            {feedbackUrl && (
+        {publicPage && (
+          <Dialog>
+            <DialogTrigger ref={aboutButton} className="beta-link">
+              About and privacy
+            </DialogTrigger>
+            <DialogContent className="fd-dialog beta-about">
+              <DialogHeader>
+                <DialogTitle>About Flodoro</DialogTitle>
+                <DialogDescription>
+                  A little room to focus, one mission at a time.
+                </DialogDescription>
+              </DialogHeader>
               <section>
-                <h3>Feedback</h3>
+                <h3>How it works</h3>
                 <p>
-                  Send feedback opens an external form for bugs, confusing
-                  interactions, suggestions, or general impressions. The form
-                  provider receives what you submit. Flodoro sends no task or
-                  progress data with the link.
+                  Reveal a mission and a random focus duration before you start.
+                  Every whole minute from 25 to 55 is eligible by default. You
+                  can set your own range and choose whether to allow pauses.
                 </p>
               </section>
-            )}
-            <section>
-              <h3>Focus Style questionnaire</h3>
-              <p>
-                The optional questionnaire builds a playful profile on the
-                current page. Answers stay in memory and disappear when you
-                leave. The browser remembers whether you finished or skipped.
-              </p>
-            </section>
-          </DialogContent>
-        </Dialog>
+              <section>
+                <h3>What stays in this browser</h3>
+                <p>
+                  Flodoro saves settings, revealed durations and missions,
+                  active sessions including their task text, recent history, XP,
+                  keepsakes, Rest Progress, and tokens in this browser. Use
+                  Preferences → Local data to clear Flodoro’s saved data.
+                </p>
+              </section>
+              <section>
+                <h3>Optional analytics</h3>
+                {analytics ? (
+                  <p>
+                    With your permission, Flodoro sends page opens, timer
+                    actions, mission and environment choices, cosmetic unlocks,
+                    Special Rest unlocks, onboarding milestones, and preview
+                    clicks to PostHog. Events include a random ID for this page
+                    load and the duration and pause settings where relevant.
+                    Task text stays local. PostHog receives connection details,
+                    including your IP address, when it receives a request.
+                    Change your choice in Preferences → Privacy at any time.
+                  </p>
+                ) : (
+                  <p>Analytics is off for this version of Flodoro.</p>
+                )}
+              </section>
+              {feedbackUrl && (
+                <section>
+                  <h3>Feedback</h3>
+                  <p>
+                    Send feedback opens an external form for bugs, confusing
+                    interactions, suggestions, or general impressions. The form
+                    provider receives what you submit. Flodoro sends no task or
+                    progress data with the link.
+                  </p>
+                </section>
+              )}
+              <section>
+                <h3>Focus Style questionnaire</h3>
+                <p>
+                  The optional questionnaire builds a playful profile on the
+                  current page. Answers stay in memory and disappear when you
+                  leave. The browser remembers whether you finished or skipped.
+                </p>
+              </section>
+            </DialogContent>
+          </Dialog>
+        )}
         {feedbackUrl && (
           <a
             className="beta-link"
@@ -125,6 +134,14 @@ export function BetaFooter({
             aria-label="Send feedback (opens in a new tab)"
           >
             Send feedback <ArrowUpRight aria-hidden="true" />
+          </a>
+        )}
+        {publicPage && (
+          <a
+            className="beta-link beta-attribution"
+            href="https://www.netlify.com/"
+          >
+            Powered by Netlify
           </a>
         )}
       </div>

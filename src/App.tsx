@@ -13,7 +13,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { BetaFooter } from "@/components/flodoro/beta-footer"
 import { useAmbientPlayback } from "@/components/flodoro/ambient-playback"
-import { LandingDetails } from "@/components/flodoro/landing-details"
+import { LobbyDetails } from "@/components/flodoro/landing-details"
 import { Lobby } from "@/components/flodoro/lobby"
 import { RestProgress } from "@/components/flodoro/rest-progress"
 import { useApplyTheme } from "@/components/theme-provider"
@@ -513,9 +513,7 @@ function Flodoro({
                       balance={rest}
                       onRedeem={persistence ? undefined : startRest}
                     />
-                    <LandingDetails
-                      onUpgradeClick={browserAnalytics.onUpgradeClick}
-                    />
+                    <LobbyDetails />
                   </>
                 )}
                 {active && (

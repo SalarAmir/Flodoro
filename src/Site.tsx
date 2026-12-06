@@ -134,6 +134,7 @@ export function Site() {
               )}
               {route === "landing" && (
                 <BetaFooter
+                  publicPage
                   consent={consent}
                   canSaveChoice={!snapshot.persistence}
                   setConsent={setConsent}

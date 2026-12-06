@@ -1,6 +1,6 @@
 import { useState } from "react"
 import {
-  ArrowUp,
+  ArrowRight,
   ArrowUpRight,
   Check,
   Compass,
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog"
 import { scenes, soundscapes } from "@/lib/environments"
 import { Action, SceneImage, sceneColors } from "./primitives"
+import { RouteLink } from "./route-link"
 
 const benefits = [
   {
@@ -163,11 +164,7 @@ function FeatureList({ features }: { features: readonly string[] }) {
   )
 }
 
-export function LandingDetails({
-  onUpgradeClick,
-}: {
-  onUpgradeClick: () => void
-}) {
+export function LobbyDetails() {
   return (
     <div className="landing-details">
       <section className="landing-section" aria-labelledby="why-flodoro">
@@ -184,9 +181,20 @@ export function LandingDetails({
           ))}
         </div>
       </section>
-
       <WorldPreview />
+    </div>
+  )
+}
 
+export function LandingPricing({
+  onOpenTimer,
+  onUpgradeClick,
+}: {
+  onOpenTimer: () => void
+  onUpgradeClick: () => void
+}) {
+  return (
+    <div className="landing-details">
       <section className="landing-section" aria-labelledby="flodoro-pricing">
         <h2 id="flodoro-pricing">Keep your little room forever.</h2>
         <div className="landing-pricing">
@@ -200,9 +208,13 @@ export function LandingDetails({
               <span> forever</span>
             </p>
             <FeatureList features={freeFeatures} />
-            <a className="landing-return" href="#focus-timer">
-              Back to the timer <ArrowUp aria-hidden="true" />
-            </a>
+            <RouteLink
+              className="landing-return"
+              href="/app#focus-timer"
+              onClick={onOpenTimer}
+            >
+              Back to the timer <ArrowRight aria-hidden="true" />
+            </RouteLink>
           </article>
           <article className="landing-plan landing-plan-plus">
             <div className="landing-plan-heading">

@@ -288,6 +288,9 @@ body {
   width: 1em;
   height: 1em;
 }
+.beta-attribution {
+  margin-inline-start: auto;
+}
 .beta-about {
   gap: 1.125rem;
 }
@@ -322,15 +325,6 @@ body {
 .eyebrow svg {
   width: 0.875rem;
   height: 0.875rem;
-}
-.lobby-intro .eyebrow {
-  padding: 0.25rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: 2rem;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  text-transform: none;
-  letter-spacing: 0.02em;
 }
 .lobby-intro h1 {
   font: normal clamp(2.25rem, 4.65vw, 4.125rem)/1.02 var(--font-display);
@@ -1654,9 +1648,6 @@ body {
     gap: 0.75rem;
     margin-bottom: 0.75rem;
   }
-  .lobby-intro .eyebrow {
-    padding-block: 0.125rem;
-  }
   .lobby-intro h1 {
     margin-top: 0.375rem;
     font-size: 1.75rem;
@@ -1882,7 +1873,7 @@ body {
   gap: 0.6rem;
   margin-block: 1rem 1.125rem;
 }
-.landing-return,
+.fd-button.landing-return,
 .fd-button.landing-upgrade {
   display: inline-flex;
   align-items: center;
@@ -1892,7 +1883,14 @@ body {
   color: var(--primary);
   font-weight: 740;
 }
-.landing-return:hover {
+.fd-button.landing-return,
+.fd-button.landing-return:hover {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+  color: var(--primary);
+}
+.fd-button.landing-return:hover {
   text-decoration: underline;
   text-underline-offset: 0.2rem;
 }

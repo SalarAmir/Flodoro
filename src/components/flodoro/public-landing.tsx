@@ -22,6 +22,7 @@ import { retreat, scenes, soundscapes, type Scene } from "@/lib/environments"
 import { discover, type Discovery } from "@/lib/novelty"
 import { DEFAULT_RANGE, drawDuration } from "@/lib/timer"
 import { useAmbientPlayback } from "./ambient-playback"
+import { LandingPricing } from "./landing-details"
 import { Action, LanternMark, SceneImage, sceneColors } from "./primitives"
 import { RouteLink } from "./route-link"
 
@@ -263,11 +264,14 @@ export default function PublicLanding({
             </p>
             <LandingActions />
             <p className="public-hero-note">
-              <Check aria-hidden="true" />{" "}
-              {returning
-                ? "Your browser progress is ready in the app."
-                : "Free in your browser. No signup required."}
+              <Check aria-hidden="true" />
+              <strong>No signup required • Free in your browser</strong>
             </p>
+            {returning && (
+              <p className="public-hero-note">
+                Your browser progress is ready in the app.
+              </p>
+            )}
           </m.div>
           <MissionDemo reduceMotion={reduceMotion} />
         </section>
@@ -354,6 +358,10 @@ export default function PublicLanding({
           </div>
         </section>
 
+        <LandingPricing
+          onOpenTimer={() => trackLandingClick("focus")}
+          onUpgradeClick={browserAnalytics.onUpgradeClick}
+        />
         <section
           className="public-section public-final"
           aria-labelledby="public-final-title"

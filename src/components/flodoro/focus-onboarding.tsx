@@ -265,12 +265,6 @@ export default function FocusOnboarding({
                     {question.prompt}
                   </h1>
                 </div>
-                {step === 0 && (
-                  <p className="onboarding-note">
-                    This is for fun. Your answers won’t change your timer or
-                    leave this page.
-                  </p>
-                )}
                 <fieldset
                   className="onboarding-answers"
                   aria-labelledby="onboarding-title"

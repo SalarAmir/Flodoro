@@ -1,11 +1,10 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
   ArrowRight,
   ArrowUp,
   Compass,
   Dice5,
   Fingerprint,
-  Leaf,
   Lock,
   NotebookPen,
   Pause,
@@ -260,6 +259,7 @@ export function Lobby({
   const mission = discovery?.mission ?? defaultMission
   const scene = discovery?.scene ?? idleScene
   const caption = useRef<HTMLDivElement>(null)
+  const timerPanel = useRef<HTMLElement>(null)
   const rangeTrigger = useRef<HTMLButtonElement>(null)
   const bounds = range && { min: Number(range.min), max: Number(range.max) }
   const validation = bounds && validateRange(bounds)
@@ -292,14 +292,14 @@ export function Lobby({
     else reveal()
   }
 
+  useEffect(() => {
+    if (window.location.hash === "#focus-timer") timerPanel.current?.focus()
+  }, [])
+
   return (
     <>
       <div className="lobby-intro">
         <div className="lobby-intro-copy">
-          <span className="eyebrow">
-            <Leaf aria-hidden="true" /> No signup required • Free in your
-            browser
-          </span>
           <h1 tabIndex={-1}>
             A little room to focus—
             <wbr />
@@ -312,6 +312,7 @@ export function Lobby({
         </div>
         <section
           id="focus-timer"
+          ref={timerPanel}
           className="lobby-timer"
           aria-labelledby="lobby-timer-heading"
           tabIndex={-1}
