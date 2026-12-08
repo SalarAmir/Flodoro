@@ -7,9 +7,7 @@ import { soundscapes } from "@/lib/environments"
 import { restoreAmbient } from "@/lib/ambient"
 import { MOTION_PREFERENCES, THEMES, type Settings } from "@/lib/settings"
 import {
-  BREAK_MINUTES,
   MAX_FOCUS_RANGE_MINUTES,
-  isBreakMinutes,
   isPauseMode,
   validateRange,
   workRange,
@@ -17,6 +15,11 @@ import {
   type PauseMode,
   type TimerPreferences,
 } from "@/lib/timer"
+import {
+  EARNED_BREAK_MINUTES,
+  isEarnedBreakMinutes,
+  REST_CREDITS,
+} from "@/lib/rest-credits"
 import {
   notificationPermission,
   requestNotifications,
@@ -335,13 +338,14 @@ export default function Preferences({
         <label htmlFor="preferred-break">Preferred break</label>
         <select
           id="preferred-break"
-          value={settings.breakMinutes}
+          value={Math.min(settings.breakMinutes, REST_CREDITS.maxBreakMinutes)}
           onChange={(event) => {
             const breakMinutes = Number(event.target.value)
-            if (isBreakMinutes(breakMinutes)) updateSettings({ breakMinutes })
+            if (isEarnedBreakMinutes(breakMinutes))
+              updateSettings({ breakMinutes })
           }}
         >
-          {BREAK_MINUTES.map((minutes) => (
+          {EARNED_BREAK_MINUTES.map((minutes) => (
             <option key={minutes} value={minutes}>
               {minutes} minutes
             </option>

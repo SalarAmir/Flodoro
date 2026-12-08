@@ -4,7 +4,7 @@
 
 [The Rest configuration](../src/lib/rest.ts) sets one point per completed focus minute, 100 points per token, and a 20-minute retreat. For completed sessions of 32, 41, and 38 minutes, the progression is 32 points, 73 points, then one saved token and 11 carried points. Completing 240 minutes at 11 points earns two more tokens and leaves 51 points. Only a successfully processed work completion adds points. Existing XP math is independent of this balance. Earlier snapshots start with zero Rest Progress and tokens. Their prior XP is retained.
 
-The lobby and result show the balance. An award that crosses one or more thresholds displays a status message and a Motion stamp. The user can skip the celebration, leave, or save tokens without expiry. **Visit Rest Retreat** opens a confirmation. **Save for later** dismisses it and **Start Rest Retreat** redeems one token. A 5-, 10-, 15-, or 25-minute ordinary break is available without tokens from the lobby or a successful focus result.
+The lobby and result show the balance. An award that crosses one or more thresholds displays a status message and a Motion stamp. The user can skip the celebration, leave, or save tokens without expiry. **Visit Rest Retreat** opens a confirmation. **Save for later** dismisses it and **Start Rest Retreat** redeems one token. Ordinary timed breaks use the independent [Rest Credit balance](REST_ECONOMY.md).
 
 The existing Web Lock and session award ID fence protect completion. The retreat uses a break session with `variant: "retreat"`. The token deduction, redemption counter, deadline, and scene are committed in the same localStorage write. An already-processed confirmation count is stale. A failed save leaves the token available and shows the storage notice. Refresh recovers the same countdown without a second deduction. Leaving the retreat early consumes the token used to enter, and normal break actions and lifetime XP remain available. [Persistence details](PERSISTENCE.md)
 
@@ -55,7 +55,7 @@ The optional questionnaire now lives at `/onboarding` and is reachable from the 
 
 Existing optional PostHog and feedback settings use the same gates. A completion that earns a token adds `special_rest_unlocked: true` to the existing completion event. Special Rest starts use `break_started` with `theme_id: rest-retreat`. Each work session generates its completion event at most once. Optional analytics covers onboarding milestones. Questionnaire answers, audio settings, and Rest token counts stay outside the event contract. [Analytics contract](ANALYTICS.md)
 
-The static build needs no audio host or new application service. Rest tokens rely on coordinated local writes. A browser that blocks storage or Web Locks can still use ordinary breaks. Physical audio output, screen-reader behavior, and physical mobile Safari remain part of hosted verification. Work, rest, and questionnaire test results are listed below.
+The static build needs no audio host or new application service. Rest token and credit redemption rely on coordinated local writes. The focus timer remains usable when storage or Web Locks are unavailable. Physical audio output, screen-reader behavior, and physical mobile Safari remain part of hosted verification. The results below record the Phase 7.5 behavior.
 
 ## Verification
 

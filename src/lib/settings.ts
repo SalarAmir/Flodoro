@@ -4,7 +4,7 @@ import {
   restoreDiscoveryPreferences,
   type DiscoveryPreferences,
 } from "./novelty"
-import { isBreakMinutes, type BreakMinutes } from "./timer"
+import { isSavedBreakMinutes } from "./timer"
 import {
   defaultAmbient,
   restoreAmbient,
@@ -20,7 +20,7 @@ export type Settings = DiscoveryPreferences &
   Readonly<{
     theme: Theme
     motion: MotionPreference
-    breakMinutes: BreakMinutes
+    breakMinutes: number
     sound: boolean
     ambient: AmbientPreferences
     volume: number
@@ -59,7 +59,7 @@ export function restoreSettings(value: unknown): Settings {
     motion:
       MOTION_PREFERENCES.find((motion) => motion === raw.motion) ??
       defaultSettings.motion,
-    breakMinutes: isBreakMinutes(raw.breakMinutes)
+    breakMinutes: isSavedBreakMinutes(raw.breakMinutes)
       ? raw.breakMinutes
       : defaultSettings.breakMinutes,
     sound: raw.sound === true,

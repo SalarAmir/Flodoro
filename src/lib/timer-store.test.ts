@@ -77,6 +77,228 @@ async function startWork(tab: TestTab) {
   return timer
 }
 
+describe("earned timed rest persistence", () => {
+  it("writes one award and one redemption across tabs, then restores the same break", async () => {
+    const browser = browserFixture()
+    const first = browser.tab()
+    await first.dispatch({ type: "set-range", range: { min: 37, max: 37 } })
+    const { session } = await startWork(first)
+    const second = browser.tab()
+    browser.advance(37 * MINUTE_MS)
+    await Promise.all([first.refresh(), second.refresh()])
+
+    const before = browser.tab().getSnapshot()
+    expect(before.history.map((entry) => entry.id)).toEqual([session.id])
+    expect(before.restCredits.balance).toBe(37)
+    expect(before.receipt?.credits).toEqual({ earned: 37, unlocked: true })
+    expect(before.rest.points).toBe(37)
+    const request = {
+      type: "start-break",
+      minutes: 12,
+      redemptions: 0,
+      sceneId: "study",
+      resultId: session.id,
+    } as const
+    await Promise.all([first.dispatch(request), second.dispatch(request)])
+    const restored = browser.tab()
+    const after = restored.getSnapshot()
+    expect(after.data.timer).toMatchObject({
+      status: "running",
+      session: {
+        kind: "break",
+        minutes: 12,
+        restCreditCost: 36,
+        sceneId: "study",
+      },
+    })
+    if (after.data.timer.status !== "running")
+      throw new Error("Expected a redeemed break")
+    const sessionId = after.data.timer.session.id
+    expect(after.restCredits).toMatchObject({
+      balance: 1,
+      redemptions: 1,
+      recentRedemptionIds: [sessionId],
+    })
+    expect(after.progression).toEqual(before.progression)
+    await restored.dispatch({ type: "reset", sessionId })
+    expect(restored.getSnapshot().data.timer).toBe(after.data.timer)
+    await restored.dispatch({ type: "end", sessionId })
+    await restored.dispatch({ type: "acknowledge", sessionId })
+    await restored.dispatch({ ...request, resultId: undefined })
+    expect(restored.getSnapshot().data.timer.status).toBe("idle")
+    expect(restored.getSnapshot().restCredits).toEqual(after.restCredits)
+    expect(restored.getSnapshot().history).toEqual(before.history)
+  })
+
+  it("rejects unauthorized actions and preserves credits on failed writes", async () => {
+    const browser = browserFixture()
+    const tab = browser.tab()
+    const { session } = await startWork(tab)
+    const request = {
+      type: "start-break",
+      minutes: 5,
+      sceneId: "harbor",
+      redemptions: 0,
+    } as const
+    await tab.dispatch(request)
+    expect(tab.getSnapshot().data.timer.status).toBe("running")
+    await tab.dispatch({ type: "end", sessionId: session.id })
+    expect(tab.getSnapshot().restCredits.balance).toBe(0)
+    await tab.dispatch({ type: "acknowledge", sessionId: session.id })
+    const work = await startWork(tab)
+    browser.advance(25 * MINUTE_MS)
+    await tab.refresh()
+    const before = browser.read()
+    const redeemed = { ...request, resultId: work.session.id }
+    await tab.dispatch({ ...redeemed, minutes: 9 })
+    expect(browser.read()).toBe(before)
+    browser.write.mockImplementationOnce(() => {
+      throw new Error("Storage unavailable")
+    })
+    await tab.dispatch(redeemed)
+    expect(tab.getSnapshot().data.timer.status).toBe("completed")
+    expect(tab.getSnapshot().restCredits.balance).toBe(25)
+    expect(browser.read()).toBe(before)
+    await browser.tab().dispatch(redeemed)
+    expect(browser.tab().getSnapshot().restCredits.balance).toBe(10)
+  })
+
+  it("migrates only deduplicated historical completions with an award witness", async () => {
+    const browser = browserFixture()
+    const tab = browser.tab()
+    await startWork(tab)
+    browser.advance(25 * MINUTE_MS)
+    await tab.refresh()
+    const legacy = JSON.parse(browser.read()!)
+    const [completed] = legacy.history
+    legacy.version = 2
+    delete legacy.restCredits
+    delete legacy.receipt.credits
+    legacy.history.push(
+      completed,
+      { ...completed, id: "unverified" },
+      {
+        ...completed,
+        id: "ended",
+        outcome: "ended",
+      }
+    )
+    browser.replaceStored(JSON.stringify(legacy))
+    const first = browser.tab()
+    const second = browser.tab()
+    expect(first.getSnapshot().restCredits.balance).toBe(25)
+    await Promise.all([
+      first.dispatch({ type: "visit" }),
+      second.dispatch({ type: "visit" }),
+    ])
+    expect(JSON.parse(browser.read()!).version).toBe(3)
+    expect(browser.tab().getSnapshot().restCredits.balance).toBe(25)
+    expect(browser.tab().getSnapshot().rest).toEqual(legacy.rest)
+
+    legacy.history = []
+    browser.replaceStored(JSON.stringify(legacy))
+    expect(browser.tab().getSnapshot().restCredits.balance).toBe(0)
+    expect(totalXp(browser.tab().getSnapshot().progression)).toBeGreaterThan(0)
+  })
+
+  it("grandfathers a legacy 25-minute active ordinary break without charging it", async () => {
+    const browser = browserFixture()
+    const original = {
+      version: 2,
+      preferences: {},
+      timer: {
+        status: "running",
+        session: {
+          id: "legacy",
+          kind: "break",
+          minutes: 25,
+          mode: "pausable",
+          sceneId: "harbor",
+          startedAt: 1_000_000,
+        },
+        deadline: 1_000_000 + 25 * MINUTE_MS,
+        runStartRemainingMs: 25 * MINUTE_MS,
+      },
+    }
+    browser.replaceStored(JSON.stringify(original))
+    const tab = browser.tab()
+    expect(tab.getSnapshot().data.timer).toMatchObject(original.timer)
+    await tab.dispatch({ type: "visit" })
+    expect(tab.getSnapshot().restCredits.balance).toBe(0)
+    browser.advance(25 * MINUTE_MS)
+    await tab.refresh()
+    expect(tab.getSnapshot().data.timer).toMatchObject({
+      status: "completed",
+      outcome: "elapsed",
+    })
+    expect(tab.getSnapshot().restCredits.redemptions).toBe(0)
+  })
+
+  it("keeps Special Rest and lifetime XP independent from Rest Credit spending", async () => {
+    const browser = browserFixture()
+    const tab = browser.tab()
+    await tab.dispatch({ type: "set-range", range: { min: 100, max: 100 } })
+    const { session } = await startWork(tab)
+    browser.advance(100 * MINUTE_MS)
+    await tab.refresh()
+    const before = tab.getSnapshot()
+    await tab.dispatch({
+      type: "start-rest",
+      redemptions: 0,
+      resultId: session.id,
+    })
+    const after = browser.tab().getSnapshot()
+    expect(after.data.timer).toMatchObject({
+      status: "running",
+      session: {
+        kind: "break",
+        variant: "retreat",
+        minutes: 20,
+        sceneId: SPECIAL_REST.sceneId,
+      },
+    })
+    expect(after.rest).toMatchObject({ points: 0, tokens: 0, redemptions: 1 })
+    expect(after.restCredits).toEqual(before.restCredits)
+    expect(after.progression).toEqual(before.progression)
+  })
+
+  it("swaps a ready draft to a compatible environment without redrawing or changing an active session", async () => {
+    const browser = browserFixture()
+    const tab = browser.tab()
+    await tab.dispatch({
+      type: "prepare",
+      discovery: { missionId: "glasshouse", sceneId: "greenhouse" },
+    })
+    const ready = tab.getSnapshot().data.timer
+    await tab.dispatch({
+      type: "settings",
+      changes: { preferredSceneId: "study" },
+    })
+    const newReady = tab.getSnapshot().data.timer
+    expect(newReady).toMatchObject({
+      status: "ready",
+      discovery: { sceneId: "study" },
+    })
+    if (ready.status !== "ready" || newReady.status !== "ready")
+      throw new Error("Expected a ready draft")
+    expect(newReady.minutes).toBe(ready.minutes)
+    expect(browser.random).toHaveBeenCalledTimes(1)
+    expect(
+      missions.find((mission) => mission.id === newReady.discovery?.missionId)
+        ?.sceneIds
+    ).toContain("study")
+    await tab.dispatch(startAction(tab))
+    const active = tab.getSnapshot().data.timer
+    await tab.dispatch({
+      type: "settings",
+      changes: { preferredSceneId: "harbor" },
+    })
+    const restored = browser.tab().getSnapshot()
+    expect(restored.data.timer).toEqual(active)
+    expect(restored.settings.preferredSceneId).toBe("harbor")
+  })
+})
+
 describe("timer analytics transitions", () => {
   function trackingFixture() {
     const browser = browserFixture()
@@ -154,7 +376,7 @@ describe("timer analytics transitions", () => {
       type: "settings",
       changes: { analyticsConsent: "granted" },
     })
-    await tab.dispatch({ type: "set-range", range: { min: 12, max: 24 } })
+    await tab.dispatch({ type: "set-range", range: { min: 17, max: 24 } })
     await tab.dispatch({ type: "set-mode", mode: "unpausable" })
     const { deadline, session } = await startWork(tab)
     await tab.dispatch({ type: "pause", sessionId: session.id })
@@ -166,6 +388,7 @@ describe("timer analytics transitions", () => {
       minutes: 5,
       sceneId: scenes[0].id,
       resultId: session.id,
+      redemptions: 0,
     })
     expect(capture.mock.calls.map(([event]) => event)).toEqual([
       "focus_session_started",
@@ -174,8 +397,8 @@ describe("timer analytics transitions", () => {
       "break_started",
     ])
     expect(capture.mock.calls[1][1]).toMatchObject({
-      selected_duration_minutes: 12,
-      duration_range_min: 12,
+      selected_duration_minutes: 17,
+      duration_range_min: 17,
       duration_range_max: 24,
       range_type: "custom",
       pause_policy: "unpausable",
@@ -318,20 +541,42 @@ describe("timer persistence", () => {
     expect(totalXp(first.getSnapshot().progression)).toBe(211)
   })
 
-  it("keeps ordinary breaks accessible with no Rest rewards", async () => {
+  it("requires earned credits and does not award progression for ordinary breaks", async () => {
     const browser = browserFixture()
     const tab = browser.tab()
     await tab.dispatch({ type: "start-rest", redemptions: 0 })
     expect(tab.getSnapshot().data.timer.status).toBe("idle")
-    await tab.dispatch({ type: "start-break", minutes: 25, sceneId: "harbor" })
+    await tab.dispatch({
+      type: "start-break",
+      minutes: 5,
+      sceneId: "harbor",
+      redemptions: 0,
+    })
+    expect(tab.getSnapshot().data.timer.status).toBe("idle")
+    const { session } = await startWork(tab)
     browser.advance(25 * MINUTE_MS)
     await tab.refresh()
+    const xp = totalXp(tab.getSnapshot().progression)
+    await tab.dispatch({
+      type: "start-break",
+      minutes: 8,
+      sceneId: "harbor",
+      redemptions: 0,
+      resultId: session.id,
+    })
+    expect(tab.getSnapshot().data.timer).toMatchObject({
+      status: "running",
+      session: { kind: "break", minutes: 8 },
+    })
+    browser.advance(8 * MINUTE_MS)
+    await tab.refresh()
     expect(tab.getSnapshot().rest).toEqual({
-      points: 0,
+      points: 25,
       tokens: 0,
       redemptions: 0,
     })
-    expect(totalXp(tab.getSnapshot().progression)).toBe(0)
+    expect(totalXp(tab.getSnapshot().progression)).toBe(xp)
+    expect(tab.getSnapshot().restCredits.balance).toBe(1)
   })
 
   it("keeps a token when storage rejects the confirmed redemption", async () => {
@@ -503,6 +748,7 @@ describe("timer persistence", () => {
       expect(receipt).toEqual({
         sessionId: session.id,
         xpBefore: 0,
+        credits: { earned: 25, unlocked: true },
         xpGained: 35,
         unlockedIds: ["leaf"],
         rest: { before: 0, earned: 25, points: 25, tokens: 0 },
@@ -527,6 +773,7 @@ describe("timer persistence", () => {
       sceneId: "study",
       minutes: 5,
       resultId: session.id,
+      redemptions: 0,
     })
     const next = browser.tab().getSnapshot()
     expect(next.data.timer).toMatchObject({
@@ -760,6 +1007,7 @@ describe("timer persistence", () => {
       type: "start-break",
       minutes: 5,
       sceneId: "harbor",
+      redemptions: 0,
     })
     expect(browser.tab().getSnapshot().lastStarted).toEqual(ids)
   })
@@ -835,7 +1083,7 @@ describe("timer persistence", () => {
       settings: changes,
       visited: true,
     })
-    expect(JSON.parse(browser.read()!).version).toBe(2)
+    expect(JSON.parse(browser.read()!).version).toBe(3)
   })
 
   it("migrates version one preferences and compacts the old ledger without changing lifetime totals", async () => {
@@ -888,7 +1136,7 @@ describe("timer persistence", () => {
           theme: "dark",
           volume: 135,
           motion: "invalid",
-          breakMinutes: 11,
+          breakMinutes: 11.5,
           preferredSceneId: "missing",
         },
         history: [{ id: "incomplete", sceneId: "study", minutes: 25 }],
@@ -973,7 +1221,7 @@ describe("timer persistence", () => {
     expect(browser.read()).toBe('{"version":91}')
     await tab.dispatch({ type: "clear-data" })
     expect(tab.getSnapshot().persistence).toBeNull()
-    expect(JSON.parse(browser.read()!).version).toBe(2)
+    expect(JSON.parse(browser.read()!).version).toBe(3)
   })
 
   it("does not award a shared completion when it cannot write the result", async () => {

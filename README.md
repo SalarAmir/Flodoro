@@ -5,7 +5,7 @@ Flodoro is a local-first focus timer. Reveal a mission, roll a work duration, an
 The official production URL is [flodoro.app](https://flodoro.app). See the [release report](docs/RELEASE_REPORT.md) for its current verification status.
 
 - Work sessions draw uniformly from 25–55 whole minutes by default. Set a custom range, reroll before Start, or choose an unpausable session. Preference changes apply before Start.
-- Explore Enchanted Forest, Moonlit Observatory, and Cloud Workshop with optional ambience and reduced-motion controls. Take ordinary breaks whenever you return to the lobby or after completing focus.
+- Explore Enchanted Forest, Moonlit Observatory, and Cloud Workshop with optional ambience and reduced-motion controls. Completed focus earns credits you can spend on 5–15-minute timers. You can step away anytime.
 - Progress, settings, and session recovery live in the current browser profile and origin. Data on localhost or a Netlify hostname stays on that origin when you open the custom domain.
 
 ## Development

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
+import { EARNED_BREAK_MINUTES } from "./rest-credits"
 import {
-  BREAK_MINUTES,
   DEFAULT_RANGE,
   MAX_FOCUS_RANGE_MINUTES,
   MINUTE_MS,
@@ -260,7 +260,7 @@ describe("session transitions", () => {
     }
   )
 
-  it.each(BREAK_MINUTES)(
+  it.each(EARNED_BREAK_MINUTES)(
     "uses a separate, pausable %s-minute break without drawing",
     (minutes) => {
       const timer = setup()
@@ -269,6 +269,7 @@ describe("session transitions", () => {
         type: "start-break",
         minutes,
         sceneId: "harbor",
+        redemptions: 0,
       })
       expect(data.timer).toMatchObject({
         status: "running",
@@ -278,7 +279,12 @@ describe("session transitions", () => {
       expect(data.preferences.mode).toBe("unpausable")
       expect(timer.random).not.toHaveBeenCalled()
       expect(
-        timer.send({ type: "start-break", minutes: 5, sceneId: "harbor" })
+        timer.send({
+          type: "start-break",
+          minutes: 5,
+          sceneId: "harbor",
+          redemptions: 0,
+        })
       ).toBe(data)
     }
   )
@@ -292,6 +298,7 @@ describe("session transitions", () => {
       type: "start-break",
       minutes: 10,
       sceneId: "harbor",
+      redemptions: 0,
     } as const
     expect(timer.send(action)).toBe(complete)
     expect(

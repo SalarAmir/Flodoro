@@ -13,6 +13,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { BetaFooter } from "@/components/flodoro/beta-footer"
 import { useAmbientPlayback } from "@/components/flodoro/ambient-playback"
+import { BreakChoices } from "@/components/flodoro/break-choices"
 import { LobbyDetails } from "@/components/flodoro/landing-details"
 import { Lobby } from "@/components/flodoro/lobby"
 import { RestProgress } from "@/components/flodoro/rest-progress"
@@ -28,7 +29,7 @@ import { FocusSession, SessionResult } from "@/components/flodoro/session"
 import {
   closedReveal,
   discover,
-  missionFor,
+  missionForScene,
   revealReducer,
   sceneFor,
   type Discovery,
@@ -46,12 +47,7 @@ import {
   browserAnalytics,
 } from "@/lib/browser-beta"
 import { keepsakeFor, totalXp } from "@/lib/rewards"
-import {
-  workRange,
-  type BreakMinutes,
-  type DurationRange,
-  type PauseMode,
-} from "@/lib/timer"
+import { workRange, type DurationRange, type PauseMode } from "@/lib/timer"
 import { analyticsConsentFor, type Settings } from "@/lib/settings"
 import { primeCompletionSound } from "@/lib/session-alerts"
 import {
@@ -116,6 +112,7 @@ function Flodoro({
     lastStarted,
     progression,
     rest,
+    restCredits,
     receipt,
     history,
     settings,
@@ -136,7 +133,6 @@ function Flodoro({
   const [hasNavigated, setHasNavigated] = useState(false)
   const [preferences, setPreferences] = useState(false)
   const reduceMotion = useMotionPreference(discoveryPreferences.motion)
-  useApplyTheme(discoveryPreferences.theme)
   const [reveal, updateReveal] = useReducer(revealReducer, closedReveal)
   const [preparing, setPreparing] = useState(false)
   const preparingRef = useRef(false)
@@ -151,24 +147,24 @@ function Flodoro({
     discoveryPreferences.animateReveal &&
     !discoveryPreferences.quietMode &&
     !reduceMotion
-  const draft =
-    timer.status === "ready" && (!preparing || reveal.phase !== "closed")
-      ? {
-          mission: missionFor(
-            timer.discovery?.missionId ?? lastStarted?.missionId
-          ),
-          scene: sceneFor(
-            timer.discovery?.sceneId ??
-              discoveryPreferences.preferredSceneId ??
-              lastStarted?.sceneId ??
-              null
-          ),
-        }
-      : null
-  const opening = !!draft && reveal.phase === "opening" && canAnimate
   const idleScene = sceneFor(
     discoveryPreferences.preferredSceneId ?? lastStarted?.sceneId ?? null
   )
+  const draftScene =
+    timer.status === "ready" && timer.discovery
+      ? sceneFor(timer.discovery.sceneId)
+      : idleScene
+  const draft =
+    timer.status === "ready" && (!preparing || reveal.phase !== "closed")
+      ? {
+          mission: missionForScene(
+            timer.discovery?.missionId ?? lastStarted?.missionId,
+            draftScene
+          ),
+          scene: draftScene,
+        }
+      : null
+  const opening = !!draft && reveal.phase === "opening" && canAnimate
   const active =
     timer.status === "running" || timer.status === "paused" ? timer : null
   const result = timer.status === "completed" ? timer : null
@@ -177,6 +173,9 @@ function Flodoro({
   const equippedItem = keepsakeFor(progression.equippedId)
   const ambient = discoveryPreferences.ambient
   const activeScene = active ? sceneFor(active.session.sceneId) : null
+  const shellScene =
+    activeScene ?? (result ? sceneFor(result.session.sceneId) : draftScene)
+  useApplyTheme(discoveryPreferences.theme, shellScene, reduceMotion)
   const track = activeScene
     ? ambientTrack(ambient, activeScene, discoveryPreferences.quietMode)
     : null
@@ -239,12 +238,15 @@ function Flodoro({
       const previous = timerStore.getSnapshot()
       const { directChoice, preferredSceneId } = discoveryPreferences
       const { lastStarted } = previous
+      const preferredScene = sceneFor(
+        preferredSceneId ?? lastStarted?.sceneId ?? null
+      )
       const picked =
         selection ??
         (directChoice
           ? {
-              mission: missionFor(lastStarted?.missionId),
-              scene: sceneFor(preferredSceneId ?? lastStarted?.sceneId ?? null),
+              mission: missionForScene(lastStarted?.missionId, preferredScene),
+              scene: preferredScene,
             }
           : discover({
               lastStarted,
@@ -273,11 +275,12 @@ function Flodoro({
       )
         return
       const savedDiscovery = latest.data.timer.discovery ?? discovery
+      const savedScene = sceneFor(savedDiscovery.sceneId)
       updateReveal({
         type: "show",
         discovery: {
-          mission: missionFor(savedDiscovery.missionId),
-          scene: sceneFor(savedDiscovery.sceneId),
+          mission: missionForScene(savedDiscovery.missionId, savedScene),
+          scene: savedScene,
         },
         animated: canAnimate && !directChoice && !selection,
       })
@@ -325,7 +328,7 @@ function Flodoro({
     })
   }
 
-  function startBreak(minutes: BreakMinutes) {
+  function startBreak(minutes: number, redemptions: number) {
     primeCompletionSound(discoveryPreferences)
     const sceneId = result?.session.sceneId ?? draft?.scene.id ?? idleScene.id
     primeAmbience(sceneFor(sceneId))
@@ -333,6 +336,7 @@ function Flodoro({
     void timerStore.dispatch({
       type: "start-break",
       minutes,
+      redemptions,
       sceneId,
       resultId: result?.session.id,
     })
@@ -474,7 +478,6 @@ function Flodoro({
                 {view === "lobby" && (
                   <>
                     <Lobby
-                      preferredBreak={discoveryPreferences.breakMinutes}
                       task={task}
                       setTask={setTask}
                       timerPreferences={{
@@ -486,7 +489,10 @@ function Flodoro({
                       duration={timer.status === "ready" ? timer.minutes : null}
                       discovery={draft}
                       idleScene={idleScene}
-                      defaultMission={missionFor(lastStarted?.missionId)}
+                      defaultMission={missionForScene(
+                        lastStarted?.missionId,
+                        idleScene
+                      )}
                       preparing={preparing}
                       opening={opening}
                       directChoice={discoveryPreferences.directChoice}
@@ -506,13 +512,19 @@ function Flodoro({
                         void prepareDiscovery({ mission, scene })
                       }}
                       start={startFocus}
-                      takeBreak={startBreak}
                       reduceMotion={reduceMotion}
                     />
-                    <RestProgress
-                      balance={rest}
-                      onRedeem={persistence ? undefined : startRest}
-                    />
+                    <div className="lobby-rest">
+                      <BreakChoices
+                        credits={restCredits}
+                        preferred={discoveryPreferences.breakMinutes}
+                        onChoose={persistence ? undefined : startBreak}
+                      />
+                      <RestProgress
+                        balance={rest}
+                        onRedeem={persistence ? undefined : startRest}
+                      />
+                    </div>
                     <LobbyDetails />
                   </>
                 )}
@@ -557,12 +569,13 @@ function Flodoro({
                     session={result.session}
                     receipt={receipt}
                     rest={rest}
+                    restCredits={restCredits}
                     onRest={persistence ? undefined : startRest}
                     preferredBreak={discoveryPreferences.breakMinutes}
                     completed={result.outcome === "elapsed"}
                     done={() => finish()}
                     next={() => finish(true)}
-                    takeBreak={startBreak}
+                    takeBreak={persistence ? undefined : startBreak}
                     reduceMotion={
                       reduceMotion || discoveryPreferences.quietMode
                     }

@@ -46,7 +46,7 @@ const benefits = [
 ]
 
 const freeFeatures = [
-  "Randomized focus timer and flexible breaks",
+  "Randomized focus timer and earned timed breaks",
   "Starter illustrated worlds and soundscapes",
   "Earnable rewards and keepsakes",
   "Automatic local browser save",

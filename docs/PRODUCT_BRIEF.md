@@ -19,7 +19,7 @@ The primary audience is people who find it hard to start or sustain attention, i
 
 - **Anticipation.** A short, optional reveal presents a mission, a scene, and the rolled duration. The user can take as much time as they need before starting.
 - **Agency.** Users can reroll the time, choose a mission or scene, and decide whether to allow pauses. A saved direct-choice preference makes the predictable path easy to repeat.
-- **Mastery.** A completed focus session adds XP and Rest Progress. Saved Special Rest tokens open a themed retreat at the user's request. Ordinary breaks are always available between sessions.
+- **Mastery.** A completed focus session adds XP, Rest Credits, and Special Rest Progress. Credits buy ordinary timed breaks, and a Special Rest token opens a themed retreat at the user's request. Users can step away anytime.
 - **Discovery.** The small catalog supplies varied settings, occasional completion flourishes, and milestone keepsakes. Rewards are permanent and earned at known thresholds.
 
 ## Visual and interaction direction

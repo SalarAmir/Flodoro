@@ -55,6 +55,7 @@ export type CompletionReward = Readonly<{
   xpGained: number
   unlockedIds: readonly KeepsakeId[]
   rest?: RestAward
+  credits?: Readonly<{ earned: number; unlocked: boolean }>
 }>
 
 export const initialProgression: Progression = {
@@ -252,6 +253,16 @@ export function restoreReceipt(
     return null
   const unlocked = verifiedIds(raw.unlockedIds)
   const savedRest = raw.rest as Partial<RestAward> | null
+  const credits = raw.credits as Partial<
+    NonNullable<CompletionReward["credits"]>
+  > | null
+  const creditAward =
+    typeof credits?.earned === "number" &&
+    Number.isSafeInteger(credits.earned) &&
+    credits.earned >= 0 &&
+    typeof credits.unlocked === "boolean"
+      ? { earned: credits.earned, unlocked: credits.unlocked }
+      : undefined
   const rest =
     typeof savedRest?.before === "number" &&
     Number.isSafeInteger(savedRest.before) &&
@@ -264,6 +275,7 @@ export function restoreReceipt(
     xpBefore: raw.xpBefore,
     xpGained,
     unlockedIds: progression.unlockedIds.filter((id) => unlocked.includes(id)),
+    ...(creditAward && { credits: creditAward }),
     ...(rest &&
     rest.earned === savedRest?.earned &&
     rest.points === savedRest?.points &&

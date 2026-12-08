@@ -57,7 +57,7 @@ export const missions = [
     id: "lantern",
     name: "Lantern Watch",
     description:
-      "A lantern marks the edge of the grove. Give one thing your attention.",
+      "A lantern lights a quiet corner. Give one thing your attention.",
     sceneIds: ["greenhouse", "study"],
   },
   {
@@ -173,6 +173,21 @@ export function discover({
 export function missionFor(id: string | undefined): Mission {
   if (id === fallbackMission.id) return fallbackMission
   return missions.find((mission) => mission.id === id) ?? missions[0]
+}
+
+export function missionsForScene(scene: Scene): readonly Mission[] {
+  return missions.filter((mission) =>
+    mission.sceneIds.some((id) => id === scene.id)
+  )
+}
+
+export function missionForScene(id: string | undefined, scene: Scene): Mission {
+  const compatible = missionsForScene(scene)
+  return (
+    compatible.find((mission) => mission.id === id) ??
+    compatible[0] ??
+    fallbackMission
+  )
 }
 
 export function completionMessageFor(sessionId: string): string {

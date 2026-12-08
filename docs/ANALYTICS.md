@@ -23,7 +23,7 @@ Work properties are `selected_duration_minutes`, `duration_range_min`, `duration
 | `focus_session_resumed` | An explicit resume moves a paused work session to running. | Work properties |
 | `focus_session_completed` | A work deadline is reconciled and its terminal result saved. This can happen on return. | Work properties, `session_outcome: completed`, and `special_rest_unlocked: true` when a token was earned |
 | `focus_session_ended_early` | A work session is confirmed ended before expiry. | Work properties and `session_outcome: ended_early` |
-| `break_started` | An ordinary break or a confirmed Special Rest starts. | `selected_duration_minutes`, `theme_id` (`rest-retreat` for Special Rest) |
+| `break_started` | A confirmed earned timed break or Special Rest starts. | `selected_duration_minutes`, `theme_id` (`rest-retreat` for Special Rest) |
 | `reward_unlocked` | A new cosmetic is earned in the committed completion. One event per new cosmetic. | Completion properties and `reward_id` |
 | `upgrade_clicked` | The visitor opens the planned Flodoro+ pricing preview. | No product properties |
 | `landing_viewed` | The public landing is reached with consent, once per document. | No product properties |
@@ -36,7 +36,7 @@ Work properties are `selected_duration_minutes`, `duration_range_min`, `duration
 
 The timer store calls `onSessionStart` and `onSessionComplete` for accepted transitions under its existing same-origin Web Lock. Refresh or a peer tab showing an already committed result emits no extra terminal or reward event. Draft reveal is captured where the app presents the draw. `onUpgradeClick` fires on the pricing preview trigger. React renders and reveal animations emit no events on their own.
 
-Rest token balances, audio settings, individual questionnaire interactions, answers, and profile labels stay outside the event contract. The questionnaire runs locally. Existing consent gates also apply to all onboarding and retreat events.
+Rest Credit balances, redemption prices, Rest token balances, audio settings, individual questionnaire interactions, answers, and profile labels stay outside the event contract. The questionnaire runs locally. Existing consent gates also apply to all onboarding and retreat events.
 
 ## Measurement
 

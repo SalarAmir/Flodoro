@@ -24,9 +24,9 @@ The selected duration and pause mode stay fixed after Start. Format the visible 
 
 ### Optional breaks
 
-Offer **5-, 10-, 15-, and 25-minute breaks** from the lobby and after successful focus completion. Starting a break is explicit. Breaks are pausable and use the same deadline and reload behavior. Allow **End break** directly. Both ending and expiry show a short result with **Done** to return to the lobby. Breaks never grant XP or Rest Progress, change the work range, or start a work timer.
+Offer **5–15-minute earned timed breaks** from the lobby and after focus completion when the Rest Credit balance covers the chosen duration. The user confirms a displayed price. Breaks are pausable and use the same deadline and reload behavior. Allow **End break** directly. Ending and expiry show a short result with **Done** to return to the lobby. Breaks grant no awards and leave the work range unchanged. A Special Rest token separately opens the 20-minute Lakeside Retreat. [Rest Economy](REST_ECONOMY.md)
 
-Each completed focus minute adds one Rest Progress point. Every 100 points awards one Special Rest token and carries the remainder forward. Confirming a 20-minute Lakeside Retreat spends one token. A user may save it for a later visit. All ordinary breaks are available with zero tokens. [Rest progression and recovery](EXPERIENCE_ENHANCEMENTS.md)
+Each completed focus minute adds one Special Rest Progress point. Every 100 points awards one Special Rest token and carries the remainder forward. Confirming a 20-minute Lakeside Retreat spends one token. A user may save it for a later visit. Ordinary timed breaks use Rest Credits. [Rest progression and recovery](EXPERIENCE_ENHANCEMENTS.md)
 
 The timer saves the completion result, reward receipt, and updated progression in one transaction. The receipt stays with the unacknowledged result. Awarded session IDs prevent repeat grants. Progress starts when reward tracking becomes available because earlier versions stored no completion ledger.
 

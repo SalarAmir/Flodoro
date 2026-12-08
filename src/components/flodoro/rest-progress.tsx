@@ -23,10 +23,10 @@ export function RestProgress({
   const milestone = animated && unlocked > 0 ? award : undefined
 
   return (
-    <section className="rest-progress" aria-label="Rest Progress">
+    <section className="rest-progress" aria-label="Special Rest Progress">
       <div className="rest-progress-main">
         <div className="rest-progress-header">
-          <strong>Rest Progress</strong>
+          <strong>Special Rest Progress</strong>
           <span>
             {balance.points} / {threshold}
           </span>
@@ -60,7 +60,7 @@ export function RestProgress({
           )}
         </div>
         {award ? (
-          <p>+{award.earned} Rest Progress from this session</p>
+          <p>+{award.earned} Special Rest Progress from this session</p>
         ) : (
           <p>Earn a token every {SPECIAL_REST.pointsPerToken} points.</p>
         )}

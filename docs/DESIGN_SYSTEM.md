@@ -47,7 +47,18 @@ The timer drives work and breaks. The novelty engine supplies mission, environme
 
 ## Artwork
 
-The active catalog uses original vector illustrations for Enchanted Forest, Moonlit Observatory, Cloud Workshop, and Lakeside Retreat. Each scene provides a surface, foreground, muted text, accent, accent foreground, and timer scrim through the same CSS variables. These variables scope to the illustrated panels. Form controls and navigation use the common application tokens. Decorative Motion details appear at timer milestones and settle without a loop. Quiet mode hides them, and reduced motion applies the static milestone state.
+The [environment catalog](../src/lib/environments.ts) pairs each illustration with its light and dark application palette and its independently contrast-tested art palette. The existing appearance provider maps these values onto the app's semantic CSS variables. Portaled dialogs share the palette. The root variables are scoped to the app route. During a timer the shell follows the saved session environment. A new preference applies to the lobby and future sessions.
+
+| Environment | Dark page / card | Light page / card | Dark primary / highlight |
+| --- | --- | --- | --- |
+| Enchanted Forest | `#18251d` / `#27392c` | `#f4f6ed` / `#fcfcf7` | `#a4c7a9` / `#e4d6a4` |
+| Moonlit Observatory | `#1b2032` / `#292f46` | `#f3f2f9` / `#fcfbff` | `#a9b6db` / `#ddd1ee` |
+| Cloud Workshop | `#202d35` / `#30434d` | `#eef4f6` / `#fbfdfe` | `#b5d1dc` / `#e9c4a5` |
+| Lakeside Retreat | `#202d2e` / `#314645` | `#eef5f2` / `#fcfdfb` | `#b1d0c0` / `#e1c5a3` |
+
+Each palette defines page, elevated, navigation and card backgrounds, border, foreground, muted text, primary and its foreground, secondary, selected control surface, progress, and decorative highlight. Color changes take 480 ms and become instant with reduced motion. Art details settle at timer milestones. Quiet mode hides them.
+
+The desktop lobby puts the headline, mission, and illustration on the left. The right setup surface orders XP, task, range, and pause policy before a divider, the rolled time, reroll, Start, and the local-save note. Mobile stacks the two regions in reading order. Place earned timed rest and Special Rest below the board and use their distinct balance labels on completion. [Rest Economy](REST_ECONOMY.md)
 
 Rest Progress uses the existing meter, paper surface, and confirmation dialog. Unlocks pair a ticket icon with readable status text. Completion's **Skip animation** also settles the Rest Progress animation. The retreat shares the focus countdown layout and offers a skip action during its entrance.
 

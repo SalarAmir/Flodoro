@@ -25,13 +25,13 @@ import {
   MINUTE_MS,
   remainingTime,
   type ActiveTimer,
-  type BreakMinutes,
   type Session,
 } from "@/lib/timer"
 import { BreakChoices } from "./break-choices"
 import { CompletionRewards } from "./completion-rewards"
 import { RestProgress } from "./rest-progress"
 import type { RestBalance } from "@/lib/rest"
+import type { RestCredits } from "@/lib/rest-credits"
 import { EnvironmentDetails } from "./environment-details"
 import {
   Action,
@@ -333,6 +333,7 @@ export function SessionResult({
   session,
   receipt,
   rest,
+  restCredits,
   onRest,
   preferredBreak,
   completed,
@@ -344,12 +345,13 @@ export function SessionResult({
   session: Session
   receipt: CompletionReward | null
   rest: RestBalance
+  restCredits: RestCredits
   onRest?: () => void
-  preferredBreak: BreakMinutes
+  preferredBreak: number
   completed: boolean
   done: () => void
   next: () => void
-  takeBreak: (minutes: BreakMinutes) => void
+  takeBreak?: (minutes: number, redemptions: number) => void
   reduceMotion: boolean
 }) {
   const work = session.kind === "work"
@@ -381,7 +383,7 @@ export function SessionResult({
         ? "Break complete."
         : "Break ended."
   const description = finishedFocus
-    ? session.task || session.minutes + " minutes of focus."
+    ? session.task
     : work
       ? "You can stop here. Your earned XP and keepsakes stay with you."
       : "Take the next step whenever you’re ready."
@@ -440,7 +442,13 @@ export function SessionResult({
             Skip animation
           </Action>
         )}
-        <p className="result-description">{description}</p>
+        {finishedFocus && (
+          <p className="result-mission">
+            {missionFor(session.missionId).name} ·{" "}
+            {session.minutes.toLocaleString()} minutes
+          </p>
+        )}
+        {description && <p className="result-description">{description}</p>}
         {finishedFocus && (
           <p className="completion-note">{completionMessageFor(session.id)}</p>
         )}
@@ -452,26 +460,39 @@ export function SessionResult({
             animated={animateCompletion}
           />
         )}
-        <PrimaryAction
-          ref={doneButton}
-          onClick={done}
-          reduceMotion={reduceMotion}
-        >
-          Done <Check aria-hidden="true" />
-        </PrimaryAction>
-        {finishedFocus && (
+        {finishedFocus ? (
           <div className="result-actions">
-            <BreakChoices onChoose={takeBreak} preferred={preferredBreak} />
+            <BreakChoices
+              credits={restCredits}
+              onChoose={takeBreak}
+              preferred={preferredBreak}
+              award={receipt?.credits}
+              animated={animateCompletion}
+              primary
+            />
             <RestProgress
               balance={rest}
               award={receipt?.rest}
               onRedeem={onRest}
               animated={animateCompletion}
             />
-            <Action className="inline-action" onClick={next}>
-              <Timer aria-hidden="true" /> Prepare another session
-            </Action>
+            <div className="result-next">
+              <Action ref={doneButton} onClick={done}>
+                Save for later
+              </Action>
+              <Action className="inline-action" onClick={next}>
+                <Timer aria-hidden="true" /> Continue focusing
+              </Action>
+            </div>
           </div>
+        ) : (
+          <PrimaryAction
+            ref={doneButton}
+            onClick={done}
+            reduceMotion={reduceMotion}
+          >
+            Done <Check aria-hidden="true" />
+          </PrimaryAction>
         )}
       </section>
     </div>

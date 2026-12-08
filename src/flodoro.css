@@ -112,7 +112,7 @@ body {
 
 .app-header {
   border-bottom: 1px solid var(--border);
-  background: var(--card);
+  background: var(--environment-navigation, var(--card));
 }
 .header-inner {
   width: min(calc(100% - var(--gutter) * 2), var(--shell));
@@ -140,8 +140,8 @@ body {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.75rem;
-  color: var(--brass);
-  background: var(--forest);
+  color: var(--environment-highlight, var(--brass));
+  background: var(--environment-brand, var(--forest));
   box-shadow: inset 0 0 0 1px #ffffff20;
 }
 .brand-symbol svg {
@@ -305,12 +305,10 @@ body {
 .lobby-shell {
   padding-top: clamp(1.125rem, 3.2vw, 2.875rem);
 }
-.lobby-intro {
+.lobby-journey {
   display: grid;
-  grid-template-columns: minmax(0, 1.57fr) minmax(0, 1fr);
-  align-items: center;
   gap: var(--board-gap);
-  margin-bottom: var(--board-gap);
+  min-width: 0;
 }
 .eyebrow {
   display: inline-flex;
@@ -326,7 +324,7 @@ body {
   width: 0.875rem;
   height: 0.875rem;
 }
-.lobby-intro h1 {
+.lobby-intro-copy h1 {
   font: normal clamp(2.25rem, 4.65vw, 4.125rem)/1.02 var(--font-display);
   margin-top: 0.625rem;
   text-wrap: initial;
@@ -345,12 +343,9 @@ body {
   display: grid;
   min-width: 0;
   gap: 0.375rem;
-  padding: clamp(0.875rem, 1.85vw, 1.375rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-  box-shadow: var(--paper-shadow);
-  scroll-margin-block: 1rem;
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
 }
 .lobby-clock-row,
 .lobby-clock {
@@ -464,7 +459,7 @@ body {
   background: var(--forest);
   color: var(--forest-ink);
   border-radius: var(--radius-panel);
-  border: 1px solid #263d33;
+  border: 1px solid var(--border);
   box-shadow: var(--paper-shadow);
 }
 .mission-art,
@@ -559,10 +554,6 @@ body {
 .scene-tag {
   inset: 1rem auto auto 1rem;
 }
-.mission-duration-tag {
-  inset: 1rem 1rem auto auto;
-  font-variant-numeric: tabular-nums;
-}
 .scene-tag svg,
 .focus-location svg,
 .result-art-caption svg {
@@ -595,9 +586,9 @@ body {
   place-items: center;
   width: 2.875rem;
   height: 2.875rem;
-  border: 1px solid #b4cfaf38;
+  border: 1px solid color-mix(in srgb, var(--brass) 26%, transparent);
   border-radius: 0.875rem;
-  background: #3b5340;
+  background: var(--scene-surface, var(--forest));
   color: var(--brass);
 }
 .mission-symbol svg {
@@ -666,8 +657,8 @@ body {
   width: 0.875rem;
   height: 0.875rem;
 }
-.setup-return {
-  display: none;
+.setup-panel {
+  scroll-margin-block: 1rem;
 }
 .setup-fields {
   margin-top: 1.125rem;
@@ -827,33 +818,88 @@ body {
   height: 0.875rem;
   flex: none;
 }
-.lobby-footer {
-  margin-top: 1.125rem;
-  display: flex;
-  justify-content: center;
+.lobby-rest {
+  display: grid;
+  grid-template-columns: minmax(0, 1.57fr) minmax(0, 1fr);
+  gap: var(--board-gap);
+  align-items: start;
+  margin-top: var(--board-gap);
 }
-.break-choices {
-  display: flex;
+.lobby-rest .rest-progress {
+  margin-top: 0;
+}
+.earned-rest {
+  display: grid;
+  min-width: 0;
+  gap: 0.625rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+.earned-rest h2 {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0 0.25rem;
+  gap: 0.4375rem;
+  font-size: 1.0625rem;
+  font-weight: 750;
 }
-.break-choices > span {
+.earned-rest p {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.earned-rest-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.75rem;
+}
+.earned-rest-balance {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  margin-inline-end: 0.375rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 2rem;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
-.break-choices > span svg {
+.earned-rest :is(h2, .earned-rest-unlocked) svg {
   width: 1rem;
   height: 1rem;
 }
-.break-choices [data-preferred="true"] {
-  background: var(--secondary);
-  color: var(--secondary-foreground);
+.earned-rest .earned-rest-unlocked {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+.earned-rest [data-slot="dialog-trigger"] {
+  justify-self: start;
+  max-width: 100%;
+}
+.earned-rest[data-featured="true"] [data-slot="dialog-trigger"] {
+  justify-self: stretch;
+}
+.earned-rest-field {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+.result-mission {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+html[data-app-environment],
+html[data-app-environment] :is(body, .app-frame, .app-header, .setup-panel, .earned-rest, .rest-progress,
+  .result-panel, .journal, .fd-dialog, .fd-button, input, select, .mode-options label, .brand-symbol, .meter-fill) {
+  transition:
+    background-color var(--environment-transition, 0ms) ease,
+    border-color var(--environment-transition, 0ms) ease,
+    color var(--environment-transition, 0ms) ease;
 }
 
 .focus-shell,
@@ -974,7 +1020,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 2rem;
-  background: var(--primary);
+  background: var(--environment-progress, var(--primary));
   transform-origin: left center;
   pointer-events: none;
 }
@@ -1223,10 +1269,13 @@ body {
   height: 0.875rem;
 }
 .result-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+.result-next {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  column-gap: 0.5rem;
+  gap: 0.375rem;
 }
 
 .journal {
@@ -1524,25 +1573,9 @@ body {
   .focus-stage-shade {
     background: color-mix(in srgb, var(--scene-scrim) 80%, transparent);
   }
-  .lobby-layout {
+  .lobby-layout,
+  .lobby-rest {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .setup-return {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    margin-top: 0.5rem;
-    color: var(--primary);
-    font-weight: 740;
-    text-underline-offset: 0.2rem;
-  }
-  .setup-return:hover {
-    text-decoration: underline;
-  }
-  .setup-return svg {
-    width: 1rem;
-    height: 1rem;
   }
   .mission-art {
     height: clamp(12rem, 47vw, 21rem);
@@ -1582,10 +1615,7 @@ body {
   .nav-tab svg {
     display: none;
   }
-  .lobby-intro {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lobby-intro h1 {
+  .lobby-intro-copy h1 {
     font-size: clamp(2rem, 7.6vw, 3.125rem);
   }
   .mission-art {
@@ -1608,12 +1638,6 @@ body {
   }
   .result-art {
     min-height: 10rem;
-  }
-  .result-actions .break-choices > span {
-    flex-basis: 100%;
-    justify-content: center;
-    margin-inline-end: 0;
-    margin-bottom: 0.25rem;
   }
   .journal-profile {
     align-items: center;
@@ -1644,11 +1668,10 @@ body {
   .lobby-shell {
     padding-top: 0.75rem;
   }
-  .lobby-intro {
+  .lobby-journey {
     gap: 0.75rem;
-    margin-bottom: 0.75rem;
   }
-  .lobby-intro h1 {
+  .lobby-intro-copy h1 {
     margin-top: 0.375rem;
     font-size: 1.75rem;
   }
@@ -1659,7 +1682,7 @@ body {
   }
   .lobby-timer {
     gap: 0.25rem;
-    padding: 0.625rem 0.75rem;
+    padding-top: 0.625rem;
   }
   .lobby-timer-hint,
   .lobby-save-note {
@@ -1672,12 +1695,6 @@ body {
   .mode-options label,
   .collection-settings {
     font-size: 0.8125rem;
-  }
-  .lobby-footer .break-choices > span {
-    flex-basis: 100%;
-    justify-content: center;
-    margin-inline-end: 0;
-    margin-bottom: 0.25rem;
   }
 }
 
@@ -1784,6 +1801,9 @@ body {
   border-radius: calc(var(--radius-panel) * 0.75);
   color: var(--forest-ink);
   background: var(--forest);
+}
+html[data-app-environment] .landing-world-frame {
+  width: 100%;
 }
 .landing-world-frame .scene-image {
   object-position: var(--scene-focus);

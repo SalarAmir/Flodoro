@@ -2,7 +2,7 @@ import {
   MINUTE_MS,
   idleTimer,
   initialTimerData,
-  isBreakMinutes,
+  isSavedBreakMinutes,
   isPauseMode,
   isWorkMinutes,
   timerReducer,
@@ -14,7 +14,7 @@ import {
   type TimerInputs,
   type TimerState,
 } from "./timer"
-import { missionFor, sceneFor, type DiscoveryHistory } from "./novelty"
+import { missionForScene, sceneFor, type DiscoveryHistory } from "./novelty"
 import type { AnalyticsTransition } from "./analytics"
 import {
   analyticsConsentScope,
@@ -46,6 +46,14 @@ import {
   type RestBalance,
 } from "./rest"
 import {
+  awardRestCredits,
+  canRedeemBreak,
+  initialRestCredits,
+  redeemBreakCredits,
+  restoreRestCredits,
+  type RestCredits,
+} from "./rest-credits"
+import {
   awardCompletion,
   equipKeepsake,
   initialProgression,
@@ -57,7 +65,7 @@ import {
 } from "./rewards"
 
 export const TIMER_STORAGE_KEY = "flodoro:timer"
-const VERSION = 2
+const VERSION = 3
 const LEGACY_KEYS = [
   "theme",
   "flodoro:reduce-motion",
@@ -114,7 +122,7 @@ function decodeSession(value: unknown): Session | null {
   }
   if (
     value.kind === "break" &&
-    isBreakMinutes(value.minutes) &&
+    isSavedBreakMinutes(value.minutes) &&
     value.mode === "pausable"
   ) {
     return {
@@ -124,6 +132,9 @@ function decodeSession(value: unknown): Session | null {
       minutes: value.minutes,
       mode: "pausable",
       sceneId,
+      ...(timeValue(value.restCreditCost) && value.restCreditCost > 0
+        ? { restCreditCost: value.restCreditCost }
+        : {}),
     }
   }
   if (
@@ -160,13 +171,14 @@ function decodeTimer(
     value.minutes <= range.max
   ) {
     const discovery = readDiscovery(value.discovery)
+    const scene = sceneFor(discovery?.sceneId ?? null)
     return {
       status: "ready",
       minutes: value.minutes,
       discovery: discovery
         ? {
-            missionId: missionFor(discovery.missionId).id,
-            sceneId: sceneFor(discovery.sceneId).id,
+            missionId: missionForScene(discovery.missionId, scene).id,
+            sceneId: scene.id,
           }
         : undefined,
     }
@@ -227,6 +239,7 @@ type SavedTimer = {
   generation: string
   progression: Progression
   rest: RestBalance
+  restCredits: RestCredits
   receipt: CompletionReward | null
 }
 type StoreAction =
@@ -245,6 +258,7 @@ const emptyTimer: SavedTimer = {
   generation: "",
   progression: initialProgression,
   rest: initialRestBalance,
+  restCredits: initialRestCredits,
   receipt: null,
 }
 
@@ -265,7 +279,10 @@ function decodeSnapshot(
     }
   }
   const parsed: unknown = JSON.parse(raw)
-  if (!record(parsed) || (parsed.version !== 1 && parsed.version !== VERSION))
+  if (
+    !record(parsed) ||
+    (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== VERSION)
+  )
     throw new Error("Unsupported timer snapshot")
 
   const preferences = record(parsed.preferences) ? parsed.preferences : {}
@@ -293,13 +310,28 @@ function decodeSnapshot(
       ? [lastStarted]
       : []
   const progression = restoreProgression(parsed.progression)
+  const history = restoreHistory(parsed.history)
+  const restCredits =
+    parsed.version === VERSION
+      ? restoreRestCredits(parsed.restCredits)
+      : awardRestCredits(
+          initialRestCredits,
+          history.reduce(
+            (minutes, entry) =>
+              entry.outcome === "elapsed" &&
+              progression.awardedSessionIds.includes(entry.id)
+                ? minutes + entry.minutes
+                : minutes,
+            0
+          )
+        ).credits
   const saved: SavedTimer = {
     data: {
       preferences: timerPreferences,
       timer,
     },
     recentMissions,
-    history: restoreHistory(parsed.history),
+    history,
     settings: old
       ? (legacy?.().settings ?? defaultSettings)
       : restoreSettings(parsed.settings),
@@ -307,9 +339,10 @@ function decodeSnapshot(
     generation: typeof parsed.generation === "string" ? parsed.generation : "",
     progression,
     rest: restoreRestBalance(parsed.rest),
+    restCredits,
     receipt: restoreReceipt(parsed.receipt, timer, progression),
   }
-  return { saved, migrate: old }
+  return { saved, migrate: parsed.version !== VERSION }
 }
 
 function applyAction(
@@ -335,19 +368,65 @@ function applyAction(
       ? restAward(saved.rest.points, elapsed.minutes)
       : null
   const rest = gain ? addRestAward(saved.rest, gain) : saved.rest
+  const creditAward =
+    reward.receipt && elapsed?.kind === "work"
+      ? awardRestCredits(saved.restCredits, elapsed.minutes)
+      : null
+  const earnedCredits = creditAward?.credits ?? saved.restCredits
   const redeemed =
     action.type === "start-rest" && allowRedemption
       ? redeemRest(rest, action.redemptions)
       : null
-  const data =
+  const eligibleBreak =
+    action.type === "start-break" &&
+    allowRedemption &&
+    canRedeemBreak(earnedCredits, action.minutes, action.redemptions)
+  const proposed =
     action.type === "equip-keepsake" ||
     action.type === "sync" ||
     action.type === "settings" ||
     action.type === "visit" ||
     action.type === "clear-data" ||
-    (action.type === "start-rest" && !redeemed)
+    (action.type === "start-rest" && !redeemed) ||
+    (action.type === "start-break" && !eligibleBreak)
       ? settled
       : timerReducer(settled, action, inputs)
+  const startedBreak =
+    action.type === "start-break" &&
+    proposed !== settled &&
+    proposed.timer.status === "running"
+  const spent = startedBreak
+    ? redeemBreakCredits(
+        earnedCredits,
+        action.minutes,
+        action.redemptions,
+        proposed.timer.session.id
+      )
+    : null
+  const settings =
+    action.type === "settings"
+      ? restoreSettings({ ...saved.settings, ...action.changes })
+      : saved.settings
+  let data = startedBreak && !spent ? settled : proposed
+  if (
+    data.timer.status === "ready" &&
+    settings.preferredSceneId &&
+    settings.preferredSceneId !== saved.settings.preferredSceneId
+  ) {
+    const scene = sceneFor(settings.preferredSceneId)
+    data = timerReducer(
+      data,
+      {
+        type: "prepare",
+        replaceDiscovery: true,
+        discovery: {
+          sceneId: scene.id,
+          missionId: missionForScene(data.timer.discovery?.missionId, scene).id,
+        },
+      },
+      inputs
+    )
+  }
 
   const started =
     settled.timer.status === "ready" && data.timer.status === "running"
@@ -362,14 +441,12 @@ function applyAction(
     ...saved,
     data,
     rest: redeemed && data.timer !== settled.timer ? redeemed : rest,
+    restCredits: spent ?? earnedCredits,
     recentMissions: started
       ? [started, ...saved.recentMissions].slice(0, RECENT_MISSION_LIMIT)
       : saved.recentMissions,
     history,
-    settings:
-      action.type === "settings"
-        ? restoreSettings({ ...saved.settings, ...action.changes })
-        : saved.settings,
+    settings,
     visited: action.type === "visit" || saved.visited,
     progression:
       action.type === "equip-keepsake" &&
@@ -380,7 +457,16 @@ function applyAction(
       data.timer.status === "completed" &&
       data.timer.session.id === reward.receipt?.sessionId
         ? gain
-          ? { ...reward.receipt, rest: gain }
+          ? {
+              ...reward.receipt,
+              rest: gain,
+              ...(creditAward && {
+                credits: {
+                  earned: creditAward.earned,
+                  unlocked: creditAward.unlocked,
+                },
+              }),
+            }
           : reward.receipt
         : null,
   }
@@ -445,6 +531,7 @@ export function createTimerStore(environment: TimerEnvironment) {
       snapshot.generation === next.generation &&
       snapshot.progression === next.progression &&
       snapshot.rest === next.rest &&
+      snapshot.restCredits === next.restCredits &&
       snapshot.receipt === next.receipt &&
       snapshot.persistence === persistence
     )
@@ -545,6 +632,7 @@ export function createTimerStore(environment: TimerEnvironment) {
       preferences !== latest.preferences ||
       progression !== saved.progression ||
       next.rest !== saved.rest ||
+      next.restCredits !== saved.restCredits ||
       receipt !== saved.receipt ||
       next.history !== saved.history ||
       next.settings !== saved.settings ||
@@ -556,8 +644,10 @@ export function createTimerStore(environment: TimerEnvironment) {
       } catch {
         canPersist = false
         if (
-          action.type === "start-rest" &&
-          next.rest.redemptions !== saved.rest.redemptions
+          (action.type === "start-rest" &&
+            next.rest.redemptions !== saved.rest.redemptions) ||
+          (action.type === "start-break" &&
+            next.restCredits.redemptions !== saved.restCredits.redemptions)
         ) {
           publish(saved)
           return
@@ -567,6 +657,7 @@ export function createTimerStore(environment: TimerEnvironment) {
             ...next,
             progression: saved.progression,
             rest: saved.rest,
+            restCredits: saved.restCredits,
             receipt: null,
           }
       }

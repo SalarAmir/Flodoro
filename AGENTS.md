@@ -16,7 +16,7 @@ This handoff covers product planning. Implement features when the user explicitl
 - Keep React, TypeScript, Vite, Tailwind, and the local shadcn/ui Base UI Maia primitives. Use the existing `@/` alias. Use Motion for optional transitions, Lucide for product icons, and Vitest for rule and timer tests. Review the starter Hugeicons configuration before adding generated components.
 - Keep rule evaluation in pure TypeScript and inject the clock and random source where needed. Derive running time from deadlines. Keep persisted state versioned and completion idempotent.
 - Work durations always come from a randomized range and are shown before Start. The chosen duration and pause mode stay fixed during focus. Both modes allow early exit. Breaks and early exits leave earned progress intact.
-- Commit Rest Progress with the XP award and redeem Special Rest in the same write that starts the retreat. Keep questionnaire responses outside app state and analytics.
+- Commit Rest Credits and Special Rest Progress with the XP award. Confirm and deduct credits or a Special Rest token in the same write that starts its timer. Keep questionnaire responses outside app state and analytics. See [Rest Economy](docs/REST_ECONOMY.md).
 - Keep the ready and result states playful and the active timer calm. Provide keyboard access, visible focus, accessible names, and static transitions under reduced motion. The experience needs no account or mandatory setup.
 - Keep beta static and local-first. New infrastructure, SDKs, network collection, or product scope changes require explicit user direction.
 

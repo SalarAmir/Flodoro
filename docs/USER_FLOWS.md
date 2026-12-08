@@ -4,7 +4,7 @@
 
 1. Land in the lobby with **Reveal mission** as the primary action. Flodoro rolls a work duration from 25 to 55 minutes by default. Settings, collection, and optional breaks are secondary. The user supplies their own real-world task.
 2. On **Reveal mission**, create a draft and draw a duration, mission, and scene. Open the sealed card in about half a second. **Skip animation** settles the same draft immediately. Quiet mode, reduced motion, and a disabled reveal setting all open the card instantly.
-3. Show the mission, scene, exact work duration, pause mode, and **Start focus**. Place **Reroll duration** and **Choose directly** near the values they affect. The user can go back to Ready without starting.
+3. Show the mission and scene in the left region. Order the right setup card as task, range, pause mode, exact rolled time, **Reroll duration**, and **Start focus**. **Choose directly** belongs next to the mission. The user can go back to Ready without starting.
 4. **Reroll** draws from the full range again. The result can repeat and the mission and scene stay in place. **Reveal again** replays the same mission, scene, and duration. **Choose directly** lets the user select a mission and scene immediately and saves that preference. With direct choice saved, the Ready button reads **Prepare focus** and opens a draft instantly. Preferences can restore surprise mode or restrict future draws to a preferred environment.
 5. **Start focus** starts the displayed duration and state. For a new work session after returning to Ready, the user explicitly prepares another draft.
 
@@ -27,7 +27,7 @@
 ## Completion and optional break
 
 1. Expiry shows **Focus complete**, an encouraging message, the XP earned and its formula, and any level or keepsake milestones. The same receipt appears after a reload. The result and actions are immediately available. **Skip animation** settles the celebration, and quiet mode or reduced motion opens the static result.
-2. **Done** returns to the lobby. The user can also simply leave. Selecting a **5-, 10-, 15-, or 25-minute break** starts it and acknowledges the focus result. The same breaks are available from the lobby without completing a focus session.
+2. Show the credits earned and the longest eligible break. **Claim your earned break** opens the picker once the balance is at least 15 RC. The user chooses an affordable whole-minute duration between 5 and 15 and confirms the debit. **Save for later** returns to the lobby with the credits intact. **Continue focusing** prepares the next work session without starting it. The user can simply leave. Banked credits are also redeemable from the lobby.
 3. Show a distinct Break label, countdown, Pause or Resume, and **End break**. At expiry or after ending, show **Break complete** or **Break ended** with **Done**. Return to Ready without preparing or starting work automatically.
 4. The collection shows equipped and earned keepsakes and the thresholds for locked ones. Open it from Ready. Equip an earned keepsake or clear the slot, then return to Ready. The applied selection carries into the next work session.
 5. Read the Rest Progress balance on the result or lobby. **Visit Rest Retreat** opens a confirmation once a token is available. **Save for later** returns to the current screen. **Start Rest Retreat** spends one token, starts the Lakeside countdown, and leaves lifetime XP intact. **End break** remains available in the retreat.
@@ -40,7 +40,7 @@
 | Refresh before Start | Restore the revealed duration, mission, and scene. Unsubmitted task text stays in the current page. |
 | Running timer is hidden, suspended, or closed | Reconcile from the saved deadline on return. Restore the running state if time remains. Otherwise show the result and award any earned work XP once. |
 | Reload while paused | Restore the same remaining time and Paused state. Keep explicit Resume available. |
-| Refresh or reopen after a result | Show the unacknowledged result until the user chooses Done or starts a break from successful focus completion. Do not award XP again. |
+| Refresh or reopen after a result | Show the unacknowledged result until the user leaves that screen or starts a break from successful focus completion. Display the original award receipt without a second award. |
 | Double-click Start or compete across tabs | Commit a single active session. A stale tab adopts the committed state. A stale draft after a range change gets a newly displayed duration and requires another Start action. |
 | Another tab pauses, resumes, or ends | Refresh to the shared state. Stale actions cannot change a terminal result. Announce the changed state without interrupting unrelated input. |
 | Storage is unavailable or cannot be written safely | Keep the timer usable in this tab and show that new changes are temporary. If a save failed after previous successful writes, explain that the last saved state may return on reload. |

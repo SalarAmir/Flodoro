@@ -45,7 +45,7 @@ const steps = [
   {
     icon: Coffee,
     title: "Rest",
-    copy: "Take a break anytime. Earn a Special Rest token for a visit to the lakeside.",
+    copy: "Step away anytime. Completed focus earns credits for timed breaks and progress toward a lakeside retreat.",
   },
 ]
 
@@ -334,8 +334,8 @@ export default function PublicLanding({
               Rest at the Lakeside Retreat.
             </p>
             <p>
-              Your progress stays in this browser. Ordinary breaks are yours to
-              take anytime.
+              Your progress stays in this browser. Completed focus earns Rest
+              Credits for timed breaks. You can step away anytime.
             </p>
           </div>
         </section>

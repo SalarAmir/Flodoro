@@ -1,6 +1,8 @@
+import { isEarnedBreakMinutes, restCreditCost } from "./rest-credits"
+import { SPECIAL_REST } from "./rest"
+
 export const MINUTE_MS = 60_000
 export const DEFAULT_RANGE = { min: 25, max: 55 } as const
-export const BREAK_MINUTES = [5, 10, 15, 25] as const
 export const MAX_FOCUS_RANGE_MINUTES = 240
 
 // Preserve previously saved sessions and rewards. This is the deadline arithmetic limit.
@@ -10,7 +12,6 @@ export const MAX_MINUTES = Math.floor(
 
 export type DurationRange = Readonly<{ min: number; max: number }>
 export type PauseMode = "pausable" | "unpausable"
-export type BreakMinutes = (typeof BREAK_MINUTES)[number]
 export type TimerPreferences = Readonly<{
   customRange: DurationRange | null
   mode: PauseMode
@@ -29,9 +30,10 @@ export type Session = Readonly<{ id: string; startedAt?: number }> &
         WorkDetails)
     | Readonly<{
         kind: "break"
-        minutes: BreakMinutes
+        minutes: number
         mode: "pausable"
         sceneId: string
+        restCreditCost?: number
       }>
     | Readonly<{
         kind: "break"
@@ -94,9 +96,10 @@ export type TimerAction =
     }
   | {
       type: "start-break"
-      minutes: BreakMinutes
+      minutes: number
       sceneId: string
       resultId?: string
+      redemptions: number
     }
   | { type: "start-rest"; resultId?: string; redemptions: number }
   | { type: "pause" | "resume" | "reset" | "end"; sessionId: string }
@@ -134,8 +137,8 @@ export function isWorkMinutes(value: unknown): value is number {
   )
 }
 
-export function isBreakMinutes(value: unknown): value is BreakMinutes {
-  return BREAK_MINUTES.some((minutes) => minutes === value)
+export function isSavedBreakMinutes(value: unknown): value is number {
+  return isEarnedBreakMinutes(value) || value === 25
 }
 
 export function validateRange({ min, max }: DurationRange) {
@@ -301,7 +304,9 @@ export function timerReducer(
         timer.session.kind === "work" &&
         timer.outcome === "elapsed"
       if (
-        (action.type === "start-break" && !isBreakMinutes(action.minutes)) ||
+        (action.type === "start-break" &&
+          (!isEarnedBreakMinutes(action.minutes) ||
+            action.sceneId === SPECIAL_REST.sceneId)) ||
         (!fromResult && !(inLobby && action.resultId === undefined))
       )
         return current
@@ -323,6 +328,7 @@ export function timerReducer(
                 startedAt: now,
                 kind: "break",
                 minutes: action.minutes,
+                restCreditCost: restCreditCost(action.minutes),
                 mode: "pausable",
                 sceneId: action.sceneId,
               },
@@ -361,6 +367,8 @@ export function timerReducer(
         }
       }
       if (timer.session.mode !== "pausable") return current
+      if (action.type === "reset" && "restCreditCost" in timer.session)
+        return current
       if (action.type === "resume" && timer.status === "paused") {
         return {
           preferences,
@@ -386,4 +394,3 @@ export function timerReducer(
       return current
   }
 }
-import { SPECIAL_REST } from "./rest"
