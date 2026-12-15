@@ -31,6 +31,7 @@ import {
   type PauseMode,
   type TimerPreferences,
 } from "@/lib/timer"
+import { durationPreviewFrames, durationRevealMs } from "@/lib/duration-reveal"
 import {
   Dialog,
   DialogClose,
@@ -122,15 +123,56 @@ function MissionSeal({
   )
 }
 
+function DurationDie({ rolling }: { rolling: boolean }) {
+  const duration = durationRevealMs / 1000
+  return (
+    <span className="duration-die" aria-hidden="true">
+      {rolling && (
+        <m.span
+          className="duration-die-light"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 0.6, 0.28, 0.8, 0] }}
+          transition={{ duration, times: [0, 0.14, 0.63, 0.88, 1] }}
+        />
+      )}
+      <m.svg
+        viewBox="0 0 42 46"
+        focusable="false"
+        initial={false}
+        animate={{
+          rotate: rolling ? [-10, -20, 72, 152, 301, 368, 350] : -10,
+          y: rolling ? [0, -4, -10, -7, 0, -3, 0] : 0,
+          scale: rolling ? [1, 1.06, 1, 0.91, 1.07, 0.98, 1] : 1,
+        }}
+        transition={{
+          duration: rolling ? duration : 0,
+          times: [0, 0.14, 0.34, 0.53, 0.73, 0.86, 1],
+          ease: "easeInOut",
+        }}
+      >
+        <rect className="die-edge" x="3" y="6" width="36" height="36" rx="9" />
+        <rect className="die-face" x="3" y="3" width="36" height="35" rx="9" />
+        <path className="die-shine" d="M7 16v-3a6 6 0 0 1 6-6h10" />
+        <path
+          className="die-pips"
+          d="M13 13h.01m16 0h.01m-8 7.5h.01m-8 7.5h.01m16 0h.01"
+        />
+      </m.svg>
+    </span>
+  )
+}
+
 function DirectChoice({
   mission,
   scene,
   onChoose,
+  disabled,
   children,
 }: {
   mission: Mission
   scene: Scene
   onChoose: (mission: Mission, scene: Scene) => void
+  disabled: boolean
   children: ReactNode
 }) {
   const [choice, setChoice] = useState({
@@ -146,7 +188,10 @@ function DirectChoice({
           setChoice({ mission: missionForScene(mission.id, scene), scene })
       }}
     >
-      <DialogTrigger render={<Action className="scene-secondary" />}>
+      <DialogTrigger
+        disabled={disabled}
+        render={<Action className="scene-secondary" />}
+      >
         {children}
       </DialogTrigger>
       <DialogContent className="fd-dialog">
@@ -220,6 +265,7 @@ export function Lobby({
   defaultMission,
   preparing,
   opening,
+  openingMission,
   animateReveal,
   directChoice,
   equipped,
@@ -243,6 +289,7 @@ export function Lobby({
   defaultMission: Mission
   preparing: boolean
   opening: boolean
+  openingMission: boolean
   animateReveal: boolean
   directChoice: boolean
   equipped: Keepsake | undefined
@@ -258,7 +305,7 @@ export function Lobby({
   const { mode, customRange } = timerPreferences
   const shownRange = workRange(timerPreferences)
   const [range, setRange] = useState<RangeFields | null>(null)
-  const revealed = discovery !== null && duration !== null && !opening
+  const revealed = discovery !== null && duration !== null && !openingMission
   const mission = discovery?.mission ?? defaultMission
   const scene = discovery?.scene ?? idleScene
   const caption = useRef<HTMLDivElement>(null)
@@ -268,15 +315,19 @@ export function Lobby({
   const validation = bounds && validateRange(bounds)
   const rangeError =
     validation && "error" in validation ? validation.error : null
-  const rolledMinutes = revealed ? duration : null
+  const rolledMinutes = revealed && !preparing && !opening ? duration : null
+  const frames =
+    opening && duration !== null
+      ? durationPreviewFrames(shownRange, duration)
+      : []
   const rangeLabel =
     shownRange.min === shownRange.max
       ? String(shownRange.min)
       : shownRange.min + "–" + shownRange.max
   const timerHint = range
     ? "Save or cancel your custom range to continue."
-    : opening
-      ? "Opening your mission…"
+    : opening || preparing
+      ? "Rolling your focus time…"
       : rolledMinutes === null
         ? "Reveal your time before the clock starts."
         : shownRange.min === shownRange.max
@@ -290,8 +341,8 @@ export function Lobby({
 
   function advanceFocus() {
     if (range || preparing) return
-    if (revealed) start()
-    else if (opening) skipReveal()
+    if (opening) skipReveal()
+    else if (revealed) start()
     else reveal()
   }
 
@@ -302,158 +353,148 @@ export function Lobby({
   return (
     <>
       <div className="lobby-layout">
-        <div className="lobby-journey">
-          <div className="lobby-intro-copy">
-            <h1 tabIndex={-1}>
-              A little room to focus—
-              <wbr />
-              without the burnout.
-            </h1>
-            <p className="lobby-lede">
-              Ditch rigid timers. Start a randomized focus session, settle into
-              an illustrated world, and earn rewards for every completed minute.
-            </p>
-          </div>
-          <section
-            className="mission-card"
-            aria-label="Focus mission"
-            data-environment={scene.id}
-            style={sceneColors(scene)}
-          >
-            <div className="mission-art">
-              <AnimatePresence initial={false}>
-                <m.div
-                  className="scene-frame"
-                  key={scene.id}
-                  initial={animateReveal ? { opacity: 0 } : false}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: animateReveal ? timing.reveal : 0 }}
-                >
-                  <SceneImage
-                    scene={scene}
-                    sizes="(max-width: 54rem) calc(100vw - 2rem), 760px"
-                  />
-                </m.div>
-              </AnimatePresence>
-              <AnimatePresence initial={false}>
-                {!revealed && (
-                  <MissionSeal
-                    key="seal"
-                    opening={opening}
-                    animated={animateReveal}
-                  />
-                )}
-              </AnimatePresence>
-              {revealed && (
-                <span className="scene-tag">
-                  <Compass aria-hidden="true" /> {scene.name}
-                </span>
-              )}
-              {equipped && (
-                <span
-                  className="equipped-scene"
-                  aria-label={equipped.name + " equipped"}
-                >
-                  <KeepsakeSeal keepsake={equipped} />
-                </span>
-              )}
-            </div>
-            <div className="mission-caption">
-              <span className="mission-symbol">
-                {revealed ? <LanternMark /> : <Sparkles aria-hidden="true" />}
-              </span>
-              <div
-                className="mission-caption-copy"
-                aria-live="polite"
-                aria-busy={preparing || opening}
-                tabIndex={-1}
-                ref={caption}
+        <div className="lobby-intro-copy">
+          <h1 tabIndex={-1}>Your next focus adventure.</h1>
+          <p className="lobby-lede">
+            Pick a task. Roll your time. Get focused.
+          </p>
+        </div>
+        <section
+          className="mission-card"
+          aria-label="Focus mission"
+          data-environment={scene.id}
+          style={sceneColors(scene)}
+        >
+          <div className="mission-art">
+            <AnimatePresence initial={false}>
+              <m.div
+                className="scene-frame"
+                key={scene.id}
+                initial={animateReveal ? { opacity: 0 } : false}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: animateReveal ? timing.reveal : 0 }}
               >
-                <m.div
-                  key={revealed ? mission.id : "mystery"}
-                  initial={animateReveal ? { opacity: 0, y: 5 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: animateReveal ? timing.reveal : 0,
-                    ease: "easeOut",
+                <SceneImage
+                  scene={scene}
+                  sizes="(max-width: 54rem) calc(100vw - 2rem), 760px"
+                />
+              </m.div>
+            </AnimatePresence>
+            <AnimatePresence initial={false}>
+              {!revealed && (
+                <MissionSeal
+                  key="seal"
+                  opening={openingMission}
+                  animated={animateReveal}
+                />
+              )}
+            </AnimatePresence>
+            {revealed && (
+              <span className="scene-tag">
+                <Compass aria-hidden="true" /> {scene.name}
+              </span>
+            )}
+            {equipped && (
+              <span
+                className="equipped-scene"
+                aria-label={equipped.name + " equipped"}
+              >
+                <KeepsakeSeal keepsake={equipped} />
+              </span>
+            )}
+          </div>
+          <div className="mission-caption">
+            <span className="mission-symbol">
+              {revealed ? <LanternMark /> : <Sparkles aria-hidden="true" />}
+            </span>
+            <div
+              className="mission-caption-copy"
+              aria-live="polite"
+              aria-busy={!revealed && (preparing || openingMission)}
+              tabIndex={-1}
+              ref={caption}
+            >
+              <m.div
+                key={revealed ? mission.id : "mystery"}
+                initial={animateReveal ? { opacity: 0, y: 5 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: animateReveal ? timing.reveal : 0,
+                  ease: "easeOut",
+                }}
+              >
+                <h2>
+                  {revealed
+                    ? mission.name
+                    : openingMission
+                      ? "Opening your mission"
+                      : directChoice
+                        ? "Set out at your pace"
+                        : "Mystery mission"}
+                </h2>
+                <p>
+                  {revealed
+                    ? mission.description
+                    : openingMission
+                      ? "The seal is opening…"
+                      : directChoice
+                        ? "Choose a mission and roll your focus time."
+                        : "Unseal a mission and its focus time."}
+                </p>
+              </m.div>
+            </div>
+            <div className="mission-actions">
+              {!revealed && !opening && (
+                <Action
+                  className="scene-secondary"
+                  onClick={() => {
+                    reveal()
+                    caption.current?.focus()
+                  }}
+                  disabled={range !== null || preparing}
+                >
+                  <Sparkles aria-hidden="true" />{" "}
+                  {directChoice ? "Prepare focus" : "Reveal mission"}
+                </Action>
+              )}
+              {openingMission ? (
+                <Action
+                  className="scene-secondary"
+                  onClick={() => {
+                    skipReveal()
+                    caption.current?.focus()
                   }}
                 >
-                  <h2>
-                    {revealed
-                      ? mission.name
-                      : opening
-                        ? "Opening your mission"
-                        : directChoice
-                          ? "Set out at your pace"
-                          : "Mystery mission"}
-                  </h2>
-                  <p>
-                    {revealed
-                      ? mission.description
-                      : opening
-                        ? "Unsealing your card…"
-                        : directChoice
-                          ? "Choose a mission and roll your focus time."
-                          : "Unseal a mission and its focus time."}
-                  </p>
-                  {revealed && (
-                    <span className="sr-only">
-                      {scene.name}, {duration} minutes.
-                    </span>
-                  )}
-                </m.div>
-              </div>
-              <div className="mission-actions">
-                {!revealed && !opening && (
-                  <Action
-                    className="scene-secondary"
-                    onClick={() => {
-                      reveal()
-                      caption.current?.focus()
-                    }}
-                    disabled={range !== null || preparing}
+                  Skip animation
+                </Action>
+              ) : (
+                <>
+                  <DirectChoice
+                    mission={mission}
+                    scene={scene}
+                    onChoose={onChoose}
+                    disabled={preparing || opening || range !== null}
                   >
-                    <Sparkles aria-hidden="true" />{" "}
-                    {directChoice ? "Prepare focus" : "Reveal mission"}
-                  </Action>
-                )}
-                {opening ? (
-                  <Action
-                    className="scene-secondary"
-                    onClick={() => {
-                      skipReveal()
-                      caption.current?.focus()
-                    }}
-                  >
-                    Skip animation
-                  </Action>
-                ) : (
-                  <>
-                    <DirectChoice
-                      mission={mission}
-                      scene={scene}
-                      onChoose={onChoose}
+                    Choose directly
+                  </DirectChoice>
+                  {revealed && animateReveal && (
+                    <Action
+                      className="scene-secondary"
+                      disabled={range !== null || preparing || opening}
+                      onClick={() => {
+                        replayReveal()
+                        caption.current?.focus()
+                      }}
                     >
-                      Choose directly
-                    </DirectChoice>
-                    {revealed && animateReveal && (
-                      <Action
-                        className="scene-secondary"
-                        onClick={() => {
-                          replayReveal()
-                          caption.current?.focus()
-                        }}
-                      >
-                        <RotateCcw aria-hidden="true" /> Reveal again
-                      </Action>
-                    )}
-                  </>
-                )}
-              </div>
+                      <RotateCcw aria-hidden="true" /> Reveal again
+                    </Action>
+                  )}
+                </>
+              )}
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
         <section
           id="focus-timer"
           ref={timerPanel}
@@ -625,18 +666,45 @@ export function Lobby({
           >
             <div className="lobby-clock-row">
               <div className="lobby-clock">
-                <h2 className="field-label" id="lobby-timer-heading">
-                  <Dice5 aria-hidden="true" /> Random duration
-                </h2>
-                <strong className="duration-value" id="lobby-duration">
-                  {rolledMinutes ?? rangeLabel} <span>min</span>
-                </strong>
+                <DurationDie rolling={opening} />
+                <div>
+                  <h2 className="field-label" id="lobby-timer-heading">
+                    Random duration
+                  </h2>
+                  <strong className="duration-value" id="lobby-duration">
+                    {opening ? (
+                      <span className="duration-glimpses" aria-hidden="true">
+                        {frames.map(({ at, until, label }, index) => (
+                          <b
+                            className={
+                              index === frames.length - 1
+                                ? "duration-final"
+                                : undefined
+                            }
+                            key={at}
+                            style={{
+                              animationDelay: `${at}ms`,
+                              animationDuration: `${until - at}ms`,
+                            }}
+                          >
+                            {label}
+                          </b>
+                        ))}
+                      </span>
+                    ) : (
+                      (rolledMinutes ?? rangeLabel)
+                    )}{" "}
+                    <span aria-hidden={opening}>min</span>
+                  </strong>
+                </div>
               </div>
               {revealed && (
                 <Action
                   className="reroll-button"
-                  onClick={reroll}
-                  disabled={range !== null || preparing}
+                  onClick={() => {
+                    if (!range && !preparing && !opening) reroll()
+                  }}
+                  aria-disabled={range !== null || preparing || opening}
                   aria-describedby="lobby-duration"
                 >
                   <Shuffle aria-hidden="true" /> Reroll
@@ -654,11 +722,13 @@ export function Lobby({
               aria-describedby="lobby-timer-hint"
               reduceMotion={reduceMotion}
             >
-              {revealed
-                ? "Start focus"
-                : opening
-                  ? "Skip reveal animation"
-                  : "Start Focusing Now"}{" "}
+              {opening
+                ? "Skip reveal animation"
+                : preparing
+                  ? "Rolling focus time"
+                  : revealed
+                    ? "Start focus"
+                    : "Start Focusing Now"}{" "}
               <ArrowRight aria-hidden="true" />
             </PrimaryAction>
             <p className="lobby-save-note">

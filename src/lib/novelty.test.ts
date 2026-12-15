@@ -92,15 +92,17 @@ describe("reveal and comfort", () => {
   it("opens, skips, and reveals again with the original discovery and no new draw", () => {
     const random = vi.fn(first)
     const discovery = discover({ ...opts, random })
-    const opening = revealReducer(closedReveal, {
+    const show = {
       type: "show",
       discovery,
-      animated: true,
-    })
+      key: "ready",
+      kind: "mission",
+    } as const
+    const opening = revealReducer(closedReveal, show)
     const skipped = revealReducer(opening, { type: "settle" })
     expect(skipped).toEqual({ phase: "revealed", discovery })
     expect(revealReducer(skipped, { type: "settle" })).toBe(skipped)
-    const replay = revealReducer(skipped, { type: "replay" })
+    const replay = revealReducer(skipped, show)
     expect(replay).toEqual(opening)
     expect(revealReducer(replay, { type: "settle" })).toEqual(skipped)
     expect(revealReducer(replay, { type: "close" })).toBe(closedReveal)
@@ -110,7 +112,7 @@ describe("reveal and comfort", () => {
   it("presents the same randomized discovery immediately when animation is disabled", () => {
     const discovery = discover(opts)
     expect(
-      revealReducer(closedReveal, { type: "show", discovery, animated: false })
+      revealReducer(closedReveal, { type: "show", discovery, kind: "mission" })
     ).toEqual({ phase: "revealed", discovery })
   })
 

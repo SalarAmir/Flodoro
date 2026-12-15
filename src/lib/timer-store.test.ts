@@ -958,7 +958,8 @@ describe("timer persistence", () => {
     const reveal = revealReducer(closedReveal, {
       type: "show",
       discovery,
-      animated: true,
+      key: "ready",
+      kind: "mission",
     })
     expect(revealReducer(reveal, { type: "settle" })).toEqual({
       phase: "revealed",

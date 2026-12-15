@@ -11,6 +11,7 @@ import { SceneImage, sceneColors } from "@/components/flodoro/primitives"
 import { useApplyTheme } from "@/components/theme-provider"
 import { sceneFor } from "@/lib/environments"
 import { pageSlugs } from "@/lib/acquisition"
+import { defaultSettings, type Theme } from "@/lib/settings"
 import {
   publicContent,
   publicPaths,
@@ -172,7 +173,13 @@ function PageCopy({ page }: { page: PublicContent }) {
   )
 }
 
-export function PublicPage({ route }: { route: PublicKey }) {
+export function PublicPage({
+  route,
+  theme = defaultSettings.theme,
+}: {
+  route: PublicKey
+  theme?: Theme
+}) {
   const page = publicContent[route]
   const article = page.article
   const scene = sceneFor(page.scene)
@@ -189,7 +196,7 @@ export function PublicPage({ route }: { route: PublicKey }) {
       : page.section === "tools"
         ? "Free tools"
         : "Focus with Flodoro"
-  useApplyTheme("system")
+  useApplyTheme(theme)
   usePublicAnalytics(route)
 
   return (

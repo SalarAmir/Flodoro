@@ -31,7 +31,7 @@ export type Settings = DiscoveryPreferences &
 
 export const defaultSettings: Settings = {
   ...defaultDiscoveryPreferences,
-  theme: "system",
+  theme: "dark",
   motion: "system",
   breakMinutes: 5,
   sound: false,

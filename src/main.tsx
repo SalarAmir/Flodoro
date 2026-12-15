@@ -8,6 +8,7 @@ import "./public/public.css"
 import { Site } from "./Site"
 import { AppErrorBoundary } from "./components/flodoro/app-error-boundary"
 import { routeFor } from "./lib/routes"
+import { createBrowserTimerStore } from "./lib/timer-store"
 
 const root = document.getElementById("root")!
 
@@ -42,10 +43,11 @@ async function loadPublicPage() {
     return
   }
   const { PublicPage } = await import("./public/PublicPage")
+  const { theme } = createBrowserTimerStore().getSnapshot().settings
   const content = (
     <StrictMode>
       <AppErrorBoundary>
-        <PublicPage route={route} />
+        <PublicPage route={route} theme={theme} />
       </AppErrorBoundary>
     </StrictMode>
   )

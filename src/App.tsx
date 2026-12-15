@@ -22,7 +22,6 @@ import {
   Action,
   LanternMark,
   Screen,
-  timing,
   useMotionPreference,
 } from "@/components/flodoro/primitives"
 import { FocusSession, SessionResult } from "@/components/flodoro/session"
@@ -36,6 +35,7 @@ import {
   type Scene,
 } from "@/lib/novelty"
 import { ambientTrack } from "@/lib/ambient"
+import { durationRevealMs, readyDurationKey } from "@/lib/duration-reveal"
 import { retreat } from "@/lib/environments"
 import { createBrowserTimerStore, TIMER_STORAGE_KEY } from "@/lib/timer-store"
 import { ONBOARDING_STORAGE_KEY } from "@/lib/focus-style"
@@ -136,6 +136,7 @@ function Flodoro({
   const [reveal, updateReveal] = useReducer(revealReducer, closedReveal)
   const [preparing, setPreparing] = useState(false)
   const preparingRef = useRef(false)
+  const revealVersion = useRef(0)
 
   const [task, setTask] = useState("")
   const [pendingMode, setPendingMode] = useState<{ mode: PauseMode } | null>(
@@ -155,7 +156,7 @@ function Flodoro({
       ? sceneFor(timer.discovery.sceneId)
       : idleScene
   const draft =
-    timer.status === "ready" && (!preparing || reveal.phase !== "closed")
+    timer.status === "ready"
       ? {
           mission: missionForScene(
             timer.discovery?.missionId ?? lastStarted?.missionId,
@@ -164,7 +165,12 @@ function Flodoro({
           scene: draftScene,
         }
       : null
-  const opening = !!draft && reveal.phase === "opening" && canAnimate
+  const opening =
+    reveal.phase === "opening" &&
+    reveal.key === readyDurationKey(data) &&
+    browseView === "lobby" &&
+    canAnimate
+  const openingMission = opening && reveal.kind === "mission"
   const active =
     timer.status === "running" || timer.status === "paused" ? timer : null
   const result = timer.status === "completed" ? timer : null
@@ -188,12 +194,18 @@ function Flodoro({
     if (reveal.phase !== "opening") return
     const timeout = window.setTimeout(
       () => updateReveal({ type: "settle" }),
-      canAnimate ? timing.unseal * 1000 : 0
+      opening ? durationRevealMs : 0
     )
     return () => window.clearTimeout(timeout)
-  }, [reveal, canAnimate])
+  }, [reveal, opening])
+
+  function cancelReveal() {
+    revealVersion.current += 1
+    updateReveal({ type: "close" })
+  }
 
   function navigate(next: BrowseView) {
+    cancelReveal()
     setHasNavigated(true)
     setBrowseView(next)
   }
@@ -224,6 +236,7 @@ function Flodoro({
   }
 
   function saveRange(range: DurationRange | null) {
+    cancelReveal()
     void timerStore.dispatch({ type: "set-range", range })
   }
 
@@ -231,8 +244,9 @@ function Flodoro({
     selection?: Discovery,
     fromResultId?: string
   ) {
-    if (preparingRef.current) return
+    if (preparingRef.current || opening) return
     preparingRef.current = true
+    const version = revealVersion.current
     setPreparing(true)
     try {
       const previous = timerStore.getSnapshot()
@@ -282,7 +296,14 @@ function Flodoro({
           mission: missionForScene(savedDiscovery.missionId, savedScene),
           scene: savedScene,
         },
-        animated: canAnimate && !directChoice && !selection,
+        kind: "mission",
+        key:
+          version === revealVersion.current &&
+          canAnimate &&
+          !directChoice &&
+          !selection
+            ? (readyDurationKey(latest.data) ?? undefined)
+            : undefined,
       })
       if (previous.data.timer.status !== "ready" && !latest.persistence) {
         browserAnalytics.capture(
@@ -301,8 +322,49 @@ function Flodoro({
     }
   }
 
+  async function reroll() {
+    if (preparingRef.current || opening || !draft) return
+    preparingRef.current = true
+    const version = revealVersion.current
+    setPreparing(true)
+    try {
+      await timerStore.dispatch({ type: "reroll" })
+      const { data: latest, generation } = timerStore.getSnapshot()
+      if (
+        version !== revealVersion.current ||
+        generation !== snapshot.generation ||
+        latest.timer.status !== "ready"
+      )
+        return
+      const scene = sceneFor(latest.timer.discovery?.sceneId ?? draft.scene.id)
+      updateReveal({
+        type: "show",
+        kind: "reroll",
+        discovery: {
+          scene,
+          mission: missionForScene(
+            latest.timer.discovery?.missionId ?? draft.mission.id,
+            scene
+          ),
+        },
+        key: canAnimate ? (readyDurationKey(latest) ?? undefined) : undefined,
+      })
+    } finally {
+      preparingRef.current = false
+      setPreparing(false)
+    }
+  }
+
+  function replayReveal() {
+    if (preparingRef.current || opening || !draft || !canAnimate) return
+    const key = readyDurationKey(data)
+    if (key)
+      updateReveal({ type: "show", kind: "mission", discovery: draft, key })
+  }
+
   function startFocus() {
-    if (timer.status !== "ready" || !draft || opening || preparing) return
+    if (timer.status !== "ready" || !draft || opening || preparingRef.current)
+      return
     primeCompletionSound(discoveryPreferences)
     primeAmbience(draft.scene)
     setHasNavigated(true)
@@ -373,7 +435,6 @@ function Flodoro({
   function finish(prepareNext = false) {
     if (!result) return
     navigate("lobby")
-    updateReveal({ type: "close" })
     if (prepareNext) void prepareDiscovery(undefined, result.session.id)
     else
       void timerStore.dispatch({
@@ -495,6 +556,7 @@ function Flodoro({
                       )}
                       preparing={preparing}
                       opening={opening}
+                      openingMission={openingMission}
                       directChoice={discoveryPreferences.directChoice}
                       animateReveal={canAnimate}
                       equipped={equippedItem}
@@ -503,10 +565,8 @@ function Flodoro({
                         void prepareDiscovery()
                       }}
                       skipReveal={() => updateReveal({ type: "settle" })}
-                      replayReveal={() => updateReveal({ type: "replay" })}
-                      reroll={() => {
-                        void timerStore.dispatch({ type: "reroll" })
-                      }}
+                      replayReveal={replayReveal}
+                      reroll={() => void reroll()}
                       onChoose={(mission, scene) => {
                         updateDiscoveryPreferences({ directChoice: true })
                         void prepareDiscovery({ mission, scene })

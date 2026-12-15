@@ -202,28 +202,40 @@ export function environmentStage(progress: number) {
 }
 
 export type Reveal =
-  { phase: "closed" } | { phase: "opening" | "revealed"; discovery: Discovery }
+  | { phase: "closed" }
+  | { phase: "revealed"; discovery: Discovery }
+  | {
+      phase: "opening"
+      discovery: Discovery
+      key: string
+      kind: "mission" | "reroll"
+    }
 export const closedReveal: Reveal = { phase: "closed" }
 
 export type RevealAction =
-  | { type: "show"; discovery: Discovery; animated: boolean }
-  | { type: "settle" | "replay" | "close" }
+  | {
+      type: "show"
+      discovery: Discovery
+      key?: string
+      kind: "mission" | "reroll"
+    }
+  | { type: "settle" | "close" }
 
 // Presentation state has no access to the timer or random source.
 export function revealReducer(reveal: Reveal, action: RevealAction): Reveal {
   switch (action.type) {
     case "show":
-      return {
-        phase: action.animated ? "opening" : "revealed",
-        discovery: action.discovery,
-      }
+      return action.key
+        ? {
+            phase: "opening",
+            discovery: action.discovery,
+            key: action.key,
+            kind: action.kind,
+          }
+        : { phase: "revealed", discovery: action.discovery }
     case "settle":
       return reveal.phase === "opening"
-        ? { ...reveal, phase: "revealed" }
-        : reveal
-    case "replay":
-      return reveal.phase === "revealed"
-        ? { ...reveal, phase: "opening" }
+        ? { phase: "revealed", discovery: reveal.discovery }
         : reveal
     case "close":
       return closedReveal
