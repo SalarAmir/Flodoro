@@ -25,5 +25,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          VITE_PUBLIC_URL: https://flodoro.app
+      - name: Audit production HTML
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4173/robots.txt >/dev/null
+          npm run audit:seo -- http://127.0.0.1:4173

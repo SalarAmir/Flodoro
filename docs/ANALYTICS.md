@@ -38,6 +38,22 @@ The timer store calls `onSessionStart` and `onSessionComplete` for accepted tran
 
 Rest Credit balances, redemption prices, Rest token balances, audio settings, individual questionnaire interactions, answers, and profile labels stay outside the event contract. The questionnaire runs locally. Existing consent gates also apply to all onboarding and retreat events.
 
+## Public tools and acquisition
+
+The public pages read the app’s saved consent without refreshing its timer. The expanded disclosure requires a fresh grant. The transport keeps the same document-scoped ID, no replay, no autocapture, and an allowlist for event properties. A neutral `flexible-focus` identifier covers that public landing. No raw referrer, campaign string, notes, questionnaire answers, or task text is sent.
+
+| Event | When it is sent |
+| --- | --- |
+| `seo_landing_viewed`, `free_tool_opened`, `article_viewed` | Once per eligible consenting document and event type. A landing with a tool can emit both the landing and tool event. |
+| `free_tool_interaction` | An accepted reveal, timer control, calculation, plan generation, successful copy, or print action. |
+| `random_duration_revealed` | An accepted whole-minute draw, including in the labeled demo. |
+| `standalone_timer_started`, `standalone_timer_completed` | An accepted tool start and an elapsed deadline observed by the running tool. Rehydrating an already completed tool does not send a second completion. |
+| `study_schedule_generated`, `schedule_copied` | A valid generated plan and a confirmed clipboard write. |
+| `full_flodoro_cta_clicked` | A public CTA activation. The app receives the fixed public source identifier. |
+| `first_main_app_session_started` | The first saved work start when existing session history and progression indicate a new browser profile. |
+
+Public properties are `page_slug`, optional `tool_id`, a coarse `acquisition_channel`, and allowlisted actions and timer properties where relevant. The app can attach `source_page_slug` to an open, work start or completion. Links to the app create a new document with its own ID. Use grouped attribution across that boundary. [SEO operations](seo/SEO_OPERATIONS.md)
+
 ## Measurement
 
 Use PostHog Trends in total-event mode for action counts. For funnels, select unique analytics IDs and a same-document conversion window. A page document can contain several focus sessions. A reload or switch to another tab splits observation. Consenters may differ from other visitors, and any actions they took before consent are missing. Use these metrics for directional comparisons with the same instrumentation and time window. Include event volumes with the rates.

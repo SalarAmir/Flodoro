@@ -112,11 +112,13 @@ export function SceneImage({
   className,
   sizes = "(max-width: 56rem) 768px, 1200px",
   loading,
+  fetchPriority,
 }: {
   scene: Scene
   className?: string
   sizes?: string
   loading?: "eager" | "lazy"
+  fetchPriority?: "high" | "low" | "auto"
 }) {
   const src = import.meta.env.BASE_URL + scene.image
   if (scene.image.endsWith(".svg")) {
@@ -126,6 +128,7 @@ export function SceneImage({
         src={src}
         alt=""
         loading={loading}
+        fetchPriority={fetchPriority}
         width="1536"
         height="1024"
       />
@@ -144,6 +147,7 @@ export function SceneImage({
         src={src}
         alt=""
         loading={loading}
+        fetchPriority={fetchPriority}
         width="1536"
         height="1024"
       />

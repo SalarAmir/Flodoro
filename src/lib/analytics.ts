@@ -1,4 +1,15 @@
 import type { AnalyticsConfig } from "./beta-config"
+import {
+  allowedValue,
+  channels,
+  pageSlug,
+  toolActions,
+  toolIds,
+  type AcquisitionChannel,
+  type PageSlug,
+  type ToolAction,
+  type ToolId,
+} from "./acquisition"
 import { missionFor, type DiscoveryHistory } from "./novelty"
 import { findScene } from "./environments"
 import { keepsakeFor, type KeepsakeId } from "./rewards"
@@ -24,8 +35,19 @@ type EventName =
   | "onboarding_completed"
   | "focus_profile_viewed"
   | "first_mission_started"
+  | "first_main_app_session_started"
+  | "seo_landing_viewed"
+  | "free_tool_opened"
+  | "free_tool_interaction"
+  | "random_duration_revealed"
+  | "standalone_timer_started"
+  | "standalone_timer_completed"
+  | "study_schedule_generated"
+  | "schedule_copied"
+  | "article_viewed"
+  | "full_flodoro_cta_clicked"
 
-type Properties = Readonly<{
+export type AnalyticsProperties = Readonly<{
   selected_duration_minutes?: number
   duration_range_min?: number
   duration_range_max?: number
@@ -37,7 +59,14 @@ type Properties = Readonly<{
   reward_id?: KeepsakeId
   special_rest_unlocked?: true
   destination?: "app" | "focus" | "onboarding"
+  page_slug?: PageSlug
+  source_page_slug?: PageSlug
+  tool_id?: ToolId
+  interaction?: ToolAction
+  acquisition_channel?: AcquisitionChannel
 }>
+
+type Properties = AnalyticsProperties
 
 function safeMinutes(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0
@@ -49,6 +78,11 @@ function allowlistedProperties(properties: Properties) {
   const { range_type, pause_policy, mission_id, theme_id, session_outcome } =
     properties
   return {
+    page_slug: pageSlug(properties.page_slug),
+    source_page_slug: pageSlug(properties.source_page_slug),
+    tool_id: allowedValue(toolIds, properties.tool_id),
+    interaction: allowedValue(toolActions, properties.interaction),
+    acquisition_channel: allowedValue(channels, properties.acquisition_channel),
     selected_duration_minutes: safeMinutes(
       properties.selected_duration_minutes
     ),
@@ -123,7 +157,7 @@ export function createAnalytics(
     }
   }
 
-  function syncConsent(consent: AnalyticsConsent) {
+  function syncConsent(consent: AnalyticsConsent, properties?: Properties) {
     if (consent !== "granted") {
       withdrawing = false
       stop()
@@ -135,7 +169,7 @@ export function createAnalytics(
       connection = new AbortController()
       if (!opened) {
         opened = true
-        capture("app_opened")
+        capture("app_opened", properties)
       }
     } catch {
       stop()
@@ -144,10 +178,10 @@ export function createAnalytics(
 
   return {
     capture,
-    captureOnce(event: EventName) {
+    captureOnce(event: EventName, properties?: Properties) {
       if (!connection || captured.has(event)) return
       captured.add(event)
-      capture(event)
+      capture(event, properties)
     },
     onSessionStart(properties: Properties) {
       capture("focus_session_started", properties)
@@ -191,6 +225,7 @@ export type AnalyticsTransition = Readonly<{
   elapsed: Session | null
   specialRestUnlocked: boolean
   rewardIds: readonly KeepsakeId[]
+  firstMainAppStart?: boolean
 }>
 
 export function captureTransition(

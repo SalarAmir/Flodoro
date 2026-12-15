@@ -8,7 +8,7 @@
 | `/onboarding` | Optional nine-question Focus Style journey |
 | `/app` | Existing timer, settings, progression, and collection |
 
-Flodoro uses internal links and browser history for navigation. Netlify rewrites the two application paths to the Vite entry point. The public route is canonical and remains the only sitemap entry. A running or paused session, or a result awaiting acknowledgement, opens the app when the user reaches another route. The timer store and its existing snapshot schema remain shared across routes. [Netlify rewrites](https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/)
+Flodoro uses internal links and browser history for navigation. Netlify serves separate entry documents for the two application paths, which carry noindex and stay outside the public sitemap. A running or paused session, or a result awaiting acknowledgement, opens the app when the user reaches the homepage or onboarding. Standalone public tools remain available independently. The app’s timer store keeps its existing snapshot schema. [Technical SEO](seo/TECHNICAL_SEO.md)
 
 The public sample uses the production whole-minute draw function with the default bounds. It has no countdown, persistence, or rewards. The world and audio previews are local to the landing page. Audio starts on request and stops when the preview unmounts.
 

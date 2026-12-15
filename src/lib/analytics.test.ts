@@ -31,7 +31,6 @@ describe("beta configuration", () => {
     expect(readBetaConfig({})).toEqual({
       analytics: null,
       feedbackUrl: null,
-      publicUrl: null,
     })
     const { client, send, newId } = fixture(null)
     client.syncConsent("granted")
@@ -75,10 +74,6 @@ describe("beta configuration", () => {
     expect(readBetaConfig({ VITE_FEEDBACK_URL: feedbackUrl }).feedbackUrl).toBe(
       feedbackUrl
     )
-    expect(
-      readBetaConfig({ VITE_PUBLIC_URL: "https://flodoro.example.test" })
-        .publicUrl
-    ).toBe("https://flodoro.example.test/")
   })
 })
 

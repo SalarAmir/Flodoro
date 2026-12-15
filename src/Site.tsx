@@ -7,20 +7,30 @@ import {
 } from "react"
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
-import { BetaFooter } from "@/components/flodoro/beta-footer"
 import { useMotionPreference } from "@/components/flodoro/primitives"
 import { navigate, RouteLink } from "@/components/flodoro/route-link"
 import { useApplyTheme } from "@/components/theme-provider"
 import { analyticsConsentScope, browserAnalytics } from "@/lib/browser-beta"
+import { applyPageMetadata } from "@/lib/browser-seo"
 import { readOnboardingStatus } from "@/lib/focus-style"
 import { routeFor } from "@/lib/routes"
+import { seoPages } from "@/lib/seo"
 import { analyticsConsentFor, type AnalyticsConsent } from "@/lib/settings"
-import { createBrowserTimerStore, TIMER_STORAGE_KEY } from "@/lib/timer-store"
+import {
+  createBrowserTimerStore,
+  getInitialTimerSnapshot,
+  TIMER_STORAGE_KEY,
+} from "@/lib/timer-store"
 
 const App = lazy(() => import("./App"))
 const PublicLanding = lazy(() => import("./components/flodoro/public-landing"))
 const FocusOnboarding = lazy(
   () => import("./components/flodoro/focus-onboarding")
+)
+const BetaFooter = lazy(() =>
+  import("./components/flodoro/beta-footer").then(({ BetaFooter }) => ({
+    default: BetaFooter,
+  }))
 )
 
 function subscribeToPath(change: () => void) {
@@ -28,15 +38,44 @@ function subscribeToPath(change: () => void) {
   return () => window.removeEventListener("popstate", change)
 }
 
-export function Site() {
-  const [timerStore] = useState(createBrowserTimerStore)
+function readOnboarded() {
+  return !!readOnboardingStatus({
+    getItem: (key) => window.localStorage.getItem(key),
+  })
+}
+
+export function Site({
+  initialPath = "/",
+  Landing = PublicLanding,
+  Pricing,
+  Footer = BetaFooter,
+}: {
+  initialPath?: string
+  Landing?:
+    | typeof import("./components/flodoro/public-landing").default
+    | typeof PublicLanding
+  Pricing?: typeof import("./components/flodoro/landing-details").LandingPricing
+  Footer?:
+    | typeof import("./components/flodoro/beta-footer").BetaFooter
+    | typeof BetaFooter
+}) {
+  const [timerStore] = useState(() =>
+    typeof window === "undefined" ? null : createBrowserTimerStore()
+  )
   const snapshot = useSyncExternalStore(
-    timerStore.subscribe,
-    timerStore.getSnapshot
+    timerStore?.subscribe ?? (() => () => {}),
+    timerStore?.getSnapshot ?? getInitialTimerSnapshot,
+    getInitialTimerSnapshot
   )
   const pathname = useSyncExternalStore(
     subscribeToPath,
-    () => window.location.pathname
+    () => window.location.pathname,
+    () => initialPath
+  )
+  const onboarded = useSyncExternalStore(
+    subscribeToPath,
+    readOnboarded,
+    () => false
   )
   const requested = routeFor(pathname)
   const inSession = "session" in snapshot.data.timer
@@ -50,12 +89,7 @@ export function Site() {
   }, [inSession, requested])
 
   useEffect(() => {
-    document.title =
-      route === "onboarding"
-        ? "Discover your focus style — Flodoro"
-        : route === "app"
-          ? "Focus timer — Flodoro"
-          : "Flodoro — A little room to focus"
+    applyPageMetadata(seoPages[route])
   }, [route])
 
   useEffect(() => {
@@ -67,10 +101,10 @@ export function Site() {
   }, [route, consent, snapshot.persistence])
 
   useEffect(() => {
-    if (route === "app") return
+    if (route === "app" || !timerStore) return
     function sync(event: StorageEvent) {
       if (event.key === TIMER_STORAGE_KEY || event.key === null)
-        void timerStore.refresh()
+        void timerStore?.refresh()
     }
     window.addEventListener("storage", sync)
     return () => window.removeEventListener("storage", sync)
@@ -78,7 +112,7 @@ export function Site() {
 
   function setConsent(choice: AnalyticsConsent) {
     if (choice === "declined") browserAnalytics.withdraw()
-    void timerStore.dispatch({
+    void timerStore?.dispatch({
       type: "settings",
       changes: {
         analyticsConsent: choice,
@@ -88,11 +122,7 @@ export function Site() {
     })
   }
 
-  const returning =
-    snapshot.visited ||
-    !!readOnboardingStatus({
-      getItem: (key) => window.localStorage.getItem(key),
-    })
+  const returning = snapshot.visited || onboarded
 
   return (
     <Suspense
@@ -102,7 +132,7 @@ export function Site() {
         </main>
       }
     >
-      {route === "app" ? (
+      {route === "app" && timerStore ? (
         <App timerStore={timerStore} />
       ) : (
         <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
@@ -116,9 +146,10 @@ export function Site() {
                 Skip to content
               </a>
               {route === "landing" && (
-                <PublicLanding
+                <Landing
                   returning={returning}
                   reduceMotion={reduceMotion}
+                  Pricing={Pricing}
                 />
               )}
               {route === "onboarding" && (
@@ -133,12 +164,14 @@ export function Site() {
                 </main>
               )}
               {route === "landing" && (
-                <BetaFooter
-                  publicPage
-                  consent={consent}
-                  canSaveChoice={!snapshot.persistence}
-                  setConsent={setConsent}
-                />
+                <Suspense fallback={null}>
+                  <Footer
+                    publicPage
+                    consent={consent}
+                    canSaveChoice={!snapshot.persistence}
+                    setConsent={setConsent}
+                  />
+                </Suspense>
               )}
             </div>
           </LazyMotion>

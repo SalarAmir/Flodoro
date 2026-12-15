@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import {
   ArrowRight,
   BookOpen,
@@ -22,9 +22,14 @@ import { retreat, scenes, soundscapes, type Scene } from "@/lib/environments"
 import { discover, type Discovery } from "@/lib/novelty"
 import { DEFAULT_RANGE, drawDuration } from "@/lib/timer"
 import { useAmbientPlayback } from "./ambient-playback"
-import { LandingPricing } from "./landing-details"
 import { Action, LanternMark, SceneImage, sceneColors } from "./primitives"
 import { RouteLink } from "./route-link"
+
+const LandingPricing = lazy(() =>
+  import("./landing-details").then(({ LandingPricing }) => ({
+    default: LandingPricing,
+  }))
+)
 
 const steps = [
   {
@@ -99,7 +104,12 @@ function MissionDemo({ reduceMotion }: { reduceMotion: boolean }) {
           animate={{ opacity: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.25 }}
         >
-          <SceneImage scene={scene} sizes="(max-width: 47rem) 100vw, 680px" />
+          <SceneImage
+            scene={scene}
+            sizes="(max-width: 47rem) 100vw, 680px"
+            loading="eager"
+            fetchPriority="high"
+          />
         </m.div>
         <span className="public-demo-badge">
           <Compass aria-hidden="true" /> Interactive preview
@@ -216,9 +226,12 @@ function WorldsShowcase() {
 export default function PublicLanding({
   returning,
   reduceMotion,
+  Pricing = LandingPricing,
 }: {
   returning: boolean
   reduceMotion: boolean
+  Pricing?:
+    typeof import("./landing-details").LandingPricing | typeof LandingPricing
 }) {
   return (
     <>
@@ -245,12 +258,7 @@ export default function PublicLanding({
         tabIndex={-1}
       >
         <section className="public-hero" aria-labelledby="public-title">
-          <m.div
-            className="public-hero-copy"
-            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.24 }}
-          >
+          <div className="public-hero-copy">
             <span className="eyebrow">
               <Leaf aria-hidden="true" /> A little room to focus
             </span>
@@ -258,9 +266,9 @@ export default function PublicLanding({
               What if focusing was <em>actually fun?</em>
             </h1>
             <p>
-              Forget repetitive timers. Discover unexpected focus missions,
-              immersive worlds, and rewards that make getting things done feel
-              like an adventure.
+              Flodoro is a free, gamified focus timer that rolls a session
+              length for you. Discover a mystery mission, settle into an
+              illustrated world, and earn rewards when you finish.
             </p>
             <LandingActions />
             <p className="public-hero-note">
@@ -272,8 +280,10 @@ export default function PublicLanding({
                 Your browser progress is ready in the app.
               </p>
             )}
-          </m.div>
-          <MissionDemo reduceMotion={reduceMotion} />
+          </div>
+          <Suspense fallback={null}>
+            <MissionDemo reduceMotion={reduceMotion} />
+          </Suspense>
         </section>
 
         <section
@@ -310,7 +320,9 @@ export default function PublicLanding({
           </ol>
         </section>
 
-        <WorldsShowcase />
+        <Suspense fallback={null}>
+          <WorldsShowcase />
+        </Suspense>
 
         <section
           className="public-section public-rewards"
@@ -358,10 +370,12 @@ export default function PublicLanding({
           </div>
         </section>
 
-        <LandingPricing
-          onOpenTimer={() => trackLandingClick("focus")}
-          onUpgradeClick={browserAnalytics.onUpgradeClick}
-        />
+        <Suspense fallback={null}>
+          <Pricing
+            onOpenTimer={() => trackLandingClick("focus")}
+            onUpgradeClick={browserAnalytics.onUpgradeClick}
+          />
+        </Suspense>
         <section
           className="public-section public-final"
           aria-labelledby="public-final-title"

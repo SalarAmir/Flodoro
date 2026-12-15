@@ -4,7 +4,6 @@ type BetaEnvironment = Readonly<{
   VITE_POSTHOG_KEY?: string
   VITE_POSTHOG_HOST?: string
   VITE_FEEDBACK_URL?: string
-  VITE_PUBLIC_URL?: string
 }>
 
 function httpsUrl(value?: string) {
@@ -35,6 +34,5 @@ export function readBetaConfig(env: BetaEnvironment) {
   return {
     analytics,
     feedbackUrl: httpsUrl(env.VITE_FEEDBACK_URL)?.href ?? null,
-    publicUrl: siteRoot(env.VITE_PUBLIC_URL)?.href ?? null,
   }
 }

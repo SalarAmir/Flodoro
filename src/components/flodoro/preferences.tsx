@@ -478,7 +478,7 @@ export default function Preferences({
           <PreferenceSwitch
             id="optional-analytics"
             label="Optional analytics"
-            description="Share basic timer and site activity, including onboarding steps and preview clicks, with PostHog. Task text and questionnaire answers stay here. Turn this off to stop future sharing."
+            description="Share basic timer, public tool, and onboarding activity with PostHog. Task text and questionnaire answers stay here. Turn this off to stop future sharing."
             checked={settings.analyticsConsent === "granted"}
             onChange={(enabled) =>
               updateSettings({

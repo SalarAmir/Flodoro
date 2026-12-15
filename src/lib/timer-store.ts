@@ -18,6 +18,7 @@ import { missionForScene, sceneFor, type DiscoveryHistory } from "./novelty"
 import type { AnalyticsTransition } from "./analytics"
 import {
   analyticsConsentScope,
+  appSourceProperties,
   browserAnalytics,
   captureBrowserTransition,
 } from "./browser-beta"
@@ -75,7 +76,7 @@ const LEGACY_KEYS = [
 type TimerEnvironment = {
   read: () => string | null
   write: (value: string) => void
-  legacy?: () => { settings: Settings; visited: boolean }
+  legacy?: () => { settings: Settings; visited: boolean } | undefined
   removeLegacy?: () => void
   onElapsed?: (session: Session, settings: Settings) => void
   onCommit?: (settings: Settings, change?: AnalyticsTransition) => void
@@ -159,7 +160,7 @@ function decodeSession(value: unknown): Session | null {
   }
 }
 
-function decodeTimer(
+export function decodeTimer(
   value: unknown,
   range: ReturnType<typeof workRange>
 ): TimerState {
@@ -262,6 +263,21 @@ const emptyTimer: SavedTimer = {
   receipt: null,
 }
 
+type TimerSnapshot = SavedTimer & {
+  lastStarted: DiscoveryHistory | null
+  persistence: "last-saved" | "temporary" | null
+}
+
+const initialTimerSnapshot: TimerSnapshot = {
+  ...emptyTimer,
+  lastStarted: null,
+  persistence: null,
+}
+
+export function getInitialTimerSnapshot(): TimerSnapshot {
+  return initialTimerSnapshot
+}
+
 function workDiscovery(timer: TimerState): DiscoveryHistory | null {
   if (!("session" in timer) || timer.session.kind !== "work") return null
   return { missionId: timer.session.missionId, sceneId: timer.session.sceneId }
@@ -333,7 +349,7 @@ function decodeSnapshot(
     recentMissions,
     history,
     settings: old
-      ? (legacy?.().settings ?? defaultSettings)
+      ? (legacy?.()?.settings ?? defaultSettings)
       : restoreSettings(parsed.settings),
     visited: old || parsed.visited === true,
     generation: typeof parsed.generation === "string" ? parsed.generation : "",
@@ -506,14 +522,17 @@ export function createTimerStore(environment: TimerEnvironment) {
     return hasSaved ? ("last-saved" as const) : ("temporary" as const)
   }
 
-  function expose(saved: SavedTimer) {
+  function expose(saved: SavedTimer): TimerSnapshot {
     return {
       ...saved,
       lastStarted: saved.recentMissions[0] ?? null,
       persistence: persistenceNotice(),
     }
   }
-  let snapshot = expose(initialData)
+  let snapshot =
+    initialData === emptyTimer && canPersist
+      ? initialTimerSnapshot
+      : expose(initialData)
 
   function publish(next: SavedTimer, change?: AnalyticsTransition) {
     const persistence = persistenceNotice()
@@ -671,6 +690,14 @@ export function createTimerStore(environment: TimerEnvironment) {
             after: next.data,
             elapsed,
             specialRestUnlocked,
+            firstMainAppStart:
+              action.type === "start-work" &&
+              latest.timer.status === "ready" &&
+              next.data.timer.status === "running" &&
+              next.data.timer.session.kind === "work" &&
+              !saved.recentMissions.length &&
+              !saved.history.length &&
+              !saved.progression.completedSessions,
             rewardIds: progression.unlockedIds.filter(
               (id) => !saved.progression.unlockedIds.includes(id)
             ),
@@ -722,9 +749,10 @@ export function createBrowserTimerStore() {
           return null
         }
       })
+      if (!theme && !motion && !discovery) return undefined
       return {
         settings: migrateSettings(theme, motion, discovery),
-        visited: !!(theme || motion || discovery),
+        visited: true,
       }
     },
     removeLegacy: () => {
@@ -739,7 +767,8 @@ export function createBrowserTimerStore() {
     onElapsed: playCompletionAlert,
     onCommit: (settings, change) => {
       browserAnalytics.syncConsent(
-        analyticsConsentFor(settings, analyticsConsentScope)
+        analyticsConsentFor(settings, analyticsConsentScope),
+        appSourceProperties()
       )
       if (change) captureBrowserTransition(change)
     },

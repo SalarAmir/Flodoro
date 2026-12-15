@@ -5,6 +5,7 @@ import {
 } from "./analytics"
 import { readBetaConfig } from "./beta-config"
 import { firstMissionRequested, routeFor } from "./routes"
+import { pageSlug } from "./acquisition"
 
 export const betaConfig = readBetaConfig({
   VITE_POSTHOG_KEY: import.meta.env.VITE_POSTHOG_KEY,
@@ -12,7 +13,7 @@ export const betaConfig = readBetaConfig({
   VITE_FEEDBACK_URL: import.meta.env.VITE_FEEDBACK_URL,
 })
 // Increment when the data covered by the consent disclosure changes materially.
-const ANALYTICS_CONSENT_VERSION = 4
+const ANALYTICS_CONSENT_VERSION = 5
 export const analyticsConsentScope = betaConfig.analytics
   ? JSON.stringify([
       ANALYTICS_CONSENT_VERSION,
@@ -26,8 +27,31 @@ export const browserAnalytics = createAnalytics(betaConfig.analytics, {
   newId: () => crypto.randomUUID(),
 })
 
+export function appSourceProperties() {
+  return {
+    source_page_slug: pageSlug(
+      new URLSearchParams(window.location.search).get("from")
+    ),
+  }
+}
+
 export function captureBrowserTransition(change: AnalyticsTransition) {
-  captureTransition(browserAnalytics, change)
+  const { source_page_slug } = appSourceProperties()
+  captureTransition(
+    {
+      capture: browserAnalytics.capture,
+      onSessionStart: (properties) =>
+        browserAnalytics.onSessionStart({ ...properties, source_page_slug }),
+      onSessionComplete: (properties) =>
+        browserAnalytics.onSessionComplete({ ...properties, source_page_slug }),
+    },
+    change
+  )
+  if (change.firstMainAppStart) {
+    browserAnalytics.captureOnce("first_main_app_session_started", {
+      source_page_slug,
+    })
+  }
   if (
     change.action === "start-work" &&
     change.before.timer.status === "ready" &&

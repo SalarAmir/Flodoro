@@ -44,7 +44,7 @@ export function BetaFooter({
           <div>
             <h2 id="analytics-heading">Help improve Flodoro?</h2>
             <p>
-              Optional analytics shares basic timer, onboarding, and site
+              Optional analytics shares timer, onboarding, and public tool
               activity with PostHog. Your task text and answers stay here.
             </p>
           </div>
@@ -57,6 +57,19 @@ export function BetaFooter({
         </section>
       )}
       <div className="beta-footer-links">
+        {publicPage && (
+          <>
+            <a className="beta-link" href="/app">
+              Product
+            </a>
+            <a className="beta-link" href="/tools">
+              Free tools
+            </a>
+            <a className="beta-link" href="/blog">
+              Guides
+            </a>
+          </>
+        )}
         {publicPage && (
           <Dialog>
             <DialogTrigger ref={aboutButton} className="beta-link">
@@ -92,12 +105,13 @@ export function BetaFooter({
                   <p>
                     With your permission, Flodoro sends page opens, timer
                     actions, mission and environment choices, cosmetic unlocks,
-                    Special Rest unlocks, onboarding milestones, and preview
-                    clicks to PostHog. Events include a random ID for this page
-                    load and the duration and pause settings where relevant.
-                    Task text stays local. PostHog receives connection details,
-                    including your IP address, when it receives a request.
-                    Change your choice in Preferences → Privacy at any time.
+                    Special Rest unlocks, onboarding milestones, public tool
+                    actions, and preview clicks to PostHog. Events can include a
+                    coarse referral category, a random ID for this page load,
+                    and timer settings. Task text stays local. PostHog receives
+                    connection details, including your IP address, when it
+                    receives a request. Change your choice in Preferences →
+                    Privacy at any time.
                   </p>
                 ) : (
                   <p>Analytics is off for this version of Flodoro.</p>

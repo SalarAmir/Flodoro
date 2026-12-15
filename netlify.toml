@@ -2,17 +2,14 @@
   command = "npm run build"
   publish = "dist"
 
-[context.production.environment]
-  VITE_PUBLIC_URL = "https://flodoro.app"
-
 [[redirects]]
   from = "/app"
-  to = "/index.html"
+  to = "/app.html"
   status = 200
 
 [[redirects]]
   from = "/onboarding"
-  to = "/index.html"
+  to = "/onboarding.html"
   status = 200
 
 [[headers]]

@@ -6,7 +6,9 @@ export function useAmbientPlayback(track: Soundscape | null, volume: number) {
   const [player] = useState(createAmbientPlayer)
   const [armed, setArmed] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
-  const [visible, setVisible] = useState(() => !document.hidden)
+  const [visible, setVisible] = useState(
+    () => typeof document === "undefined" || !document.hidden
+  )
 
   useEffect(() => {
     function hide() {
