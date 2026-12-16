@@ -15,4 +15,41 @@ The backend foundation adds optional verified accounts, cloud progression, a one
 - Browser clients are gated by `VITE_FLODORO_ACCOUNTS_ENABLED`. The Netlify frontend can be released in guest mode while Supabase verification, hosted migrations, and external signup and recovery delivery remain pending.
 - The extension handoff documents integration contracts and independent PKCE design work. Extension code, billing, OAuth, and website blocking are outside this release.
 
-Deployment evidence belongs to the exact Git, GitHub Actions, and Netlify records for this release.
+## Build and browser verification
+
+| Check | Result |
+|---|---|
+| Node 24 and clean `npm ci` | Passed in a temporary install directory |
+| ESLint and TypeScript | Passed |
+| Vitest | 152 passed in 18 files |
+| PostgreSQL | 81 passed in 3 files on the final fresh stack |
+| Production build | Passed in a clean source copy and GitHub Actions |
+| npm audit | Zero reported advisories |
+| Live SEO audit | 14 canonical documents, 31 internal link targets, 6 images, and expected 404 responses |
+
+Playwright Chromium verified fresh guest entry, skipping onboarding, a default whole-minute duration, a one-minute custom focus completion, local rewards, free tools, and privacy in the production build. It also checked the published account gate and security headers. Local account runs covered verification, password reset, account switching, export, keyboard dialog cancellation, deletion blocked during focus, confirmed deletion and scoped cache cleanup. Two independent browser contexts verified import, restored progress, active-session recovery, lost-response retry with the same operation ID, offline countdown, and a single history entry and reward after completion. Guest and account-management layouts were exercised at 1440, 1024, 768, 390 and 320 px with reduced motion. Browser coverage was Chromium.
+
+### Production Lighthouse
+
+One Lighthouse 12.8.2 mobile lab run per route. Scores are out of 100.
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `/` | 64 | 100 | 93 | 100 | 2.6 s | 2,150 ms | 0 |
+| `/random-pomodoro-timer` | 73 | 100 | 93 | 100 | 2.5 s | 950 ms | 0 |
+| `/app` | 84 | 100 | 93 | 69 | 2.5 s | 350 ms | 0 |
+
+The app is intentionally noindex. The known Netlify badge CSP warning remained. Homepage main-thread blocking was high in this sample. These lab runs provide no field INP data. The shared entry script was about 95 kB gzip and the account SDK chunk was about 58 kB gzip. Public pages made no Supabase requests during browser verification.
+
+## Production status
+
+| Item | Status |
+|---|---|
+| Git application release | [`168dcf2d008ed3b07d7e0d1044c7b2f39a5a8717`](https://github.com/SalarAmir/Flodoro/commit/168dcf2d008ed3b07d7e0d1044c7b2f39a5a8717) pushed to `main` |
+| GitHub Actions | [Verify Flodoro run 49886060877](https://github.com/SalarAmir/Flodoro/actions/runs/49886060877) succeeded |
+| Netlify | [Deploy `6b22e7cdb7dc883fa90ed9d1`](https://app.netlify.com/projects/flodoro/deploys/6b22e7cdb7dc883fa90ed9d1) ready in production for the exact application commit |
+| Guest app and SEO | Verified live on [flodoro.app](https://flodoro.app) |
+| Hosted Supabase and SMTP | Pending. No confirmed hosted project or CLI authorization was available. Hosted migrations and external confirmation and recovery delivery remain unverified. |
+| Public accounts | Closed. Enable after completing [production setup](PRODUCTION_SETUP.md). |
+
+The guest release is live. Keep hosted accounts closed pending project confirmation, hosted migration checks, verified email delivery, abuse controls, and a live designated-account smoke test.
