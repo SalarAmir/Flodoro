@@ -103,7 +103,17 @@ for (const path of imagePaths) {
   assert.equal(response.status, 200, path)
   assert(response.headers.get("content-type")?.startsWith("image/"), path)
 }
-for (const path of ["/app", "/onboarding"]) {
+for (const path of [
+  "/app",
+  "/onboarding",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/auth/callback",
+  "/account",
+  "/privacy",
+]) {
   const response = await site(path)
   assert.equal(response.status, 200, path)
   assert(

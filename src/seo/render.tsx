@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server"
 
 import { Site } from "../Site"
 import { AppErrorBoundary } from "../components/flodoro/app-error-boundary"
+import { PrivacyPage } from "../components/flodoro/privacy-page"
 import { seoPages as siteSeoPages } from "../lib/seo"
 import { publicKeyFor } from "../public/catalog"
 import { contentSeoPages } from "../public/metadata"
@@ -23,6 +24,8 @@ function publicMarkup(markup: string) {
 }
 
 export async function renderPage(route: Route) {
+  if (route === "privacy")
+    return { markup: renderToString(<PrivacyPage />), hydrate: false }
   const page = seoPages[route]
   const contentRoute = publicKeyFor(page.path)
   if (contentRoute) {

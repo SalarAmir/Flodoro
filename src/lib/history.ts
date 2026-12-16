@@ -9,6 +9,9 @@ export type FocusHistoryEntry = DiscoveryHistory &
     minutes: number
     outcome: "elapsed" | "ended"
     finishedAt: number
+    kind?: "work" | "break" | "retreat"
+    source?: "web" | "chrome" | "legacy"
+    actualMs?: number
   }>
 
 export function readDiscovery(value: unknown): DiscoveryHistory | null {

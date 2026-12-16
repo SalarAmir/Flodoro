@@ -2,6 +2,20 @@ import { seoPages } from "./seo"
 
 type Route = keyof typeof seoPages
 
+const accountRoutes = [
+  "login",
+  "signup",
+  "forgotPassword",
+  "resetPassword",
+  "authCallback",
+  "account",
+] as const
+export type AccountRoute = (typeof accountRoutes)[number]
+
+export function isAccountRoute(route: Route): route is AccountRoute {
+  return accountRoutes.some((accountRoute) => accountRoute === route)
+}
+
 const routesByPath = new Map<string, Route>(
   (Object.keys(seoPages) as Route[]).map((route) => [
     seoPages[route].path,

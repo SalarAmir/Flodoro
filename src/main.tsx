@@ -9,8 +9,16 @@ import { Site } from "./Site"
 import { AppErrorBoundary } from "./components/flodoro/app-error-boundary"
 import { routeFor } from "./lib/routes"
 import { createBrowserTimerStore } from "./lib/timer-store"
+import { captureAuthCode } from "./lib/backend/callback"
 
 const root = document.getElementById("root")!
+const initialRoute = routeFor(window.location.pathname)
+const readAuthCode =
+  initialRoute === "authCallback"
+    ? captureAuthCode(window.location.href, (path) =>
+        window.history.replaceState(null, "", path)
+      )
+    : undefined
 
 function app(
   Landing?: typeof import("./components/flodoro/public-landing").default
@@ -18,13 +26,13 @@ function app(
   return (
     <StrictMode>
       <AppErrorBoundary>
-        <Site Landing={Landing} />
+        <Site Landing={Landing} readAuthCode={readAuthCode} />
       </AppErrorBoundary>
     </StrictMode>
   )
 }
 
-if (routeFor(window.location.pathname) === "missing") {
+if (initialRoute === "missing") {
   void loadPublicPage()
 } else if (root.dataset.prerendered === "true") {
   import("./components/flodoro/public-landing").then(

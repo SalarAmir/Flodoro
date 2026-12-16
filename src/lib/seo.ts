@@ -60,6 +60,21 @@ export function pageMetadata(page: SeoPage) {
 
 const home = canonicalUrl("/")
 
+function accountPage(
+  path: SeoPage["path"],
+  title: string,
+  description: string
+) {
+  return {
+    path,
+    title: `${title} — Flodoro`,
+    description,
+    classification: "flow",
+    indexable: false,
+    sitemap: false,
+  } satisfies SeoPage
+}
+
 export const seoPages = {
   landing: {
     path: "/",
@@ -122,6 +137,41 @@ export const seoPages = {
     indexable: false,
     sitemap: false,
   },
+  login: accountPage(
+    "/login",
+    "Sign In",
+    "Sign in to your optional Flodoro account."
+  ),
+  signup: accountPage(
+    "/signup",
+    "Create Account",
+    "Create an optional Flodoro account."
+  ),
+  forgotPassword: accountPage(
+    "/forgot-password",
+    "Forgot Password",
+    "Request a Flodoro password reset email."
+  ),
+  resetPassword: accountPage(
+    "/reset-password",
+    "Reset Password",
+    "Set a new password with a Flodoro recovery link."
+  ),
+  authCallback: accountPage(
+    "/auth/callback",
+    "Verify Email Link",
+    "Open a Flodoro verification or recovery link."
+  ),
+  account: accountPage(
+    "/account",
+    "Account Settings",
+    "Manage your Flodoro profile and view your membership."
+  ),
+  privacy: accountPage(
+    "/privacy",
+    "Privacy",
+    "Learn how Flodoro handles local progress, optional accounts, and analytics."
+  ),
   missing: {
     path: "/404.html",
     title: "Page Not Found — Flodoro",

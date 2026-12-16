@@ -100,6 +100,7 @@ function useRemainingTime(timer: ActiveTimer, onDeadline: () => void) {
       const now = Date.now()
       const remaining = remainingTime(timer, now)
       if (remaining === 0) {
+        setObservedAt(now)
         onDeadline()
         return
       }

@@ -9,11 +9,13 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 
 import { useMotionPreference } from "@/components/flodoro/primitives"
 import { navigate, RouteLink } from "@/components/flodoro/route-link"
+import { PrivacyPage } from "@/components/flodoro/privacy-page"
 import { useApplyTheme } from "@/components/theme-provider"
 import { analyticsConsentScope, browserAnalytics } from "@/lib/browser-beta"
 import { applyPageMetadata } from "@/lib/browser-seo"
 import { readOnboardingStatus } from "@/lib/focus-style"
-import { routeFor } from "@/lib/routes"
+import { isAccountRoute, routeFor } from "@/lib/routes"
+import { browserBackendConfig } from "@/lib/backend/config"
 import { seoPages } from "@/lib/seo"
 import { analyticsConsentFor, type AnalyticsConsent } from "@/lib/settings"
 import {
@@ -23,6 +25,10 @@ import {
 } from "@/lib/timer-store"
 
 const App = lazy(() => import("./App"))
+const AccountWorkspace = lazy(
+  () => import("@/components/auth/account-workspace")
+)
+const AuthPage = lazy(() => import("@/components/auth/auth-page"))
 const PublicLanding = lazy(() => import("./components/flodoro/public-landing"))
 const FocusOnboarding = lazy(
   () => import("./components/flodoro/focus-onboarding")
@@ -49,6 +55,7 @@ export function Site({
   Landing = PublicLanding,
   Pricing,
   Footer = BetaFooter,
+  readAuthCode,
 }: {
   initialPath?: string
   Landing?:
@@ -58,6 +65,7 @@ export function Site({
   Footer?:
     | typeof import("./components/flodoro/beta-footer").BetaFooter
     | typeof BetaFooter
+  readAuthCode?: () => string | null
 }) {
   const [timerStore] = useState(() =>
     typeof window === "undefined" ? null : createBrowserTimerStore()
@@ -79,21 +87,26 @@ export function Site({
   )
   const requested = routeFor(pathname)
   const inSession = "session" in snapshot.data.timer
-  const route = inSession && requested !== "app" ? "app" : requested
+  const returnToTimer =
+    inSession &&
+    requested !== "app" &&
+    requested !== "privacy" &&
+    !isAccountRoute(requested)
+  const route = returnToTimer ? "app" : requested
   const consent = analyticsConsentFor(snapshot.settings, analyticsConsentScope)
   const reduceMotion = useMotionPreference(snapshot.settings.motion)
   useApplyTheme(snapshot.settings.theme)
 
   useEffect(() => {
-    if (inSession && requested !== "app") navigate("/app", true)
-  }, [inSession, requested])
+    if (returnToTimer) navigate("/app", true)
+  }, [returnToTimer])
 
   useEffect(() => {
     applyPageMetadata(seoPages[route])
   }, [route])
 
   useEffect(() => {
-    if (route === "app") return
+    if (route === "app" || isAccountRoute(route)) return
     browserAnalytics.syncConsent(snapshot.persistence ? "unset" : consent)
     if (route === "landing") browserAnalytics.captureOnce("landing_viewed")
     if (route === "onboarding")
@@ -133,7 +146,11 @@ export function Site({
       }
     >
       {route === "app" && timerStore ? (
-        <App timerStore={timerStore} />
+        browserBackendConfig() ? (
+          <AccountWorkspace guest={timerStore} />
+        ) : (
+          <App timerStore={timerStore} />
+        )
       ) : (
         <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
           <LazyMotion features={domAnimation} strict>
@@ -154,6 +171,14 @@ export function Site({
               )}
               {route === "onboarding" && (
                 <FocusOnboarding reduceMotion={reduceMotion} />
+              )}
+              {route === "privacy" && <PrivacyPage />}
+              {isAccountRoute(route) && (
+                <AuthPage
+                  key={route}
+                  route={route}
+                  readAuthCode={readAuthCode}
+                />
               )}
               {route === "missing" && (
                 <main id="main-content" className="content-shell">

@@ -243,7 +243,7 @@ type SavedTimer = {
   restCredits: RestCredits
   receipt: CompletionReward | null
 }
-type StoreAction =
+export type StoreAction =
   | TimerAction
   | { type: "equip-keepsake"; id: KeepsakeId | null }
   | { type: "settings"; changes: Partial<Settings> }
@@ -263,10 +263,12 @@ const emptyTimer: SavedTimer = {
   receipt: null,
 }
 
-type TimerSnapshot = SavedTimer & {
+export type TimerSnapshot = SavedTimer & {
   lastStarted: DiscoveryHistory | null
   persistence: "last-saved" | "temporary" | null
 }
+
+export type TimerStore = ReturnType<typeof createTimerStore>
 
 const initialTimerSnapshot: TimerSnapshot = {
   ...emptyTimer,

@@ -1,7 +1,6 @@
 import { useState } from "react"
 import {
   ArrowRight,
-  ArrowUpRight,
   Check,
   Compass,
   Dice5,
@@ -11,15 +10,6 @@ import {
   Plus,
 } from "lucide-react"
 
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { scenes, soundscapes } from "@/lib/environments"
 import { Action, SceneImage, sceneColors } from "./primitives"
 import { RouteLink } from "./route-link"
@@ -56,7 +46,7 @@ const plusFeatures = [
   "Full library of illustrated worlds",
   "Multi-layer ambient soundscapes",
   "Rare collectibles",
-  "Cross-device cloud sync",
+  "Sanctuary customization",
 ]
 
 const questions = [
@@ -73,12 +63,12 @@ const questions = [
   {
     question: "What happens to my saved rewards?",
     answer:
-      "Rewards and preferences stay in your current browser. Clearing site data or using a different browser or device means starting with a fresh collection. Cross-device sync is planned for Flodoro+.",
+      "Rewards and preferences stay in your current browser. Clearing site data or using a different browser or device means starting with a fresh collection. Optional account sync is planned.",
   },
   {
     question: "Can I use Flodoro+ today?",
     answer:
-      "Flodoro+ is still in planning. You can preview the proposed pricing and features here. The timer and all currently available worlds are free today.",
+      "Flodoro+ is still in planning. The timer and all currently available worlds are free today.",
   },
 ]
 
@@ -186,13 +176,7 @@ export function LobbyDetails() {
   )
 }
 
-export function LandingPricing({
-  onOpenTimer,
-  onUpgradeClick,
-}: {
-  onOpenTimer: () => void
-  onUpgradeClick: () => void
-}) {
+export function LandingPricing({ onOpenTimer }: { onOpenTimer: () => void }) {
   return (
     <div className="landing-details">
       <section className="landing-section" aria-labelledby="flodoro-pricing">
@@ -221,36 +205,7 @@ export function LandingPricing({
               <h3>Flodoro+</h3>
               <span className="landing-plan-state">Planned</span>
             </div>
-            <p className="landing-plan-price">
-              <span>
-                <strong>$39</strong> lifetime
-              </span>
-              <span className="landing-price-divider" aria-hidden="true" />
-              <span>
-                <strong>$4</strong> / month
-              </span>
-            </p>
             <FeatureList features={plusFeatures} />
-            <Dialog>
-              <DialogTrigger
-                render={<Action className="landing-upgrade" />}
-                onClick={onUpgradeClick}
-              >
-                Preview Flodoro+ <ArrowUpRight aria-hidden="true" />
-              </DialogTrigger>
-              <DialogContent className="fd-dialog">
-                <DialogHeader>
-                  <DialogTitle>Flodoro+ preview</DialogTitle>
-                  <DialogDescription>
-                    Flodoro+ is planned at $39 lifetime or $4 per month.
-                    Checkout will open when the plan becomes available.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogClose render={<Action primary />}>
-                  Back to Flodoro
-                </DialogClose>
-              </DialogContent>
-            </Dialog>
           </article>
         </div>
       </section>

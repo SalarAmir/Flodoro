@@ -9,6 +9,8 @@ This handoff covers product planning. Implement features when the user explicitl
 - [User flows](docs/USER_FLOWS.md) defines screen behavior, interaction, and recovery.
 - [Experience enhancements](docs/EXPERIENCE_ENHANCEMENTS.md) covers Special Rest, environments, ambient audio, and the optional hosted questionnaire.
 - [Deployment](docs/DEPLOYMENT.md) covers the Netlify build, public configuration, and domain verification for `flodoro.app`.
+- [Backend architecture](docs/backend/ARCHITECTURE.md) covers optional accounts, local progress and the Supabase development workflow.
+- [Production account setup](docs/backend/PRODUCTION_SETUP.md) covers hosted verification and the account release gates.
 
 ## Working in this repository
 
@@ -19,6 +21,7 @@ This handoff covers product planning. Implement features when the user explicitl
 - Commit Rest Credits and Special Rest Progress with the XP award. Confirm and deduct credits or a Special Rest token in the same write that starts its timer. Keep questionnaire responses outside app state and analytics. See [Rest Economy](docs/REST_ECONOMY.md).
 - Keep the ready and result states playful and the active timer calm. Provide keyboard access, visible focus, accessible names, and static transitions under reduced motion. The experience needs no account or mandatory setup.
 - Keep beta static and local-first. New infrastructure, SDKs, network collection, or product scope changes require explicit user direction.
+- Keep account authentication optional. Leave the timer store and analytics consent independent from the account session. Verify changes to the account schema with the local Supabase database tests.
 
 ## Verification when implementation is requested
 

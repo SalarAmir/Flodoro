@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from "react"
 import { BookOpen, Focus, Settings2 } from "lucide-react"
 import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
@@ -35,11 +36,13 @@ import {
   type Scene,
 } from "@/lib/novelty"
 import { ambientTrack } from "@/lib/ambient"
+import { browserBackendConfig } from "@/lib/backend/config"
 import { durationRevealMs, readyDurationKey } from "@/lib/duration-reveal"
 import { retreat } from "@/lib/environments"
-import { createBrowserTimerStore, TIMER_STORAGE_KEY } from "@/lib/timer-store"
+import { TIMER_STORAGE_KEY, type TimerStore } from "@/lib/timer-store"
 import { ONBOARDING_STORAGE_KEY } from "@/lib/focus-style"
 import { firstMissionRequested } from "@/lib/routes"
+import type { FocusHistoryEntry } from "@/lib/history"
 import { workProperties } from "@/lib/analytics"
 import {
   analyticsConsentScope,
@@ -61,12 +64,28 @@ import {
 
 const Preferences = lazy(() => import("@/components/flodoro/preferences"))
 const Collection = lazy(() => import("@/components/flodoro/collection"))
+const AccountEntry = lazy(() => import("@/components/auth/account-entry"))
 
 type BrowseView = "lobby" | "collection"
 
-type TimerStore = ReturnType<typeof createBrowserTimerStore>
+type AccountProgress = {
+  notice: ReactNode
+  lobby: ReactNode
+  days: Record<string, unknown>
+  older: readonly FocusHistoryEntry[]
+  moreHistory: boolean
+  loadingHistory: boolean
+  historyError: string
+  loadOlder: () => void
+}
 
-export function App({ timerStore }: { timerStore: TimerStore }) {
+export function App({
+  timerStore,
+  account,
+}: {
+  timerStore: TimerStore
+  account?: AccountProgress
+}) {
   const snapshot = useSyncExternalStore(
     timerStore.subscribe,
     timerStore.getSnapshot
@@ -95,6 +114,7 @@ export function App({ timerStore }: { timerStore: TimerStore }) {
       key={snapshot.generation}
       timerStore={timerStore}
       snapshot={snapshot}
+      account={account}
     />
   )
 }
@@ -102,9 +122,11 @@ export function App({ timerStore }: { timerStore: TimerStore }) {
 function Flodoro({
   timerStore,
   snapshot,
+  account,
 }: {
   timerStore: TimerStore
   snapshot: ReturnType<TimerStore["getSnapshot"]>
+  account?: AccountProgress
 }) {
   const {
     data,
@@ -492,7 +514,7 @@ function Flodoro({
                     aria-current={view === "collection" ? "page" : undefined}
                     disabled={!!active || !!result}
                   >
-                    <BookOpen aria-hidden="true" /> Collection
+                    <BookOpen aria-hidden="true" /> Progress
                   </Action>
                 </nav>
                 <DialogTrigger
@@ -507,6 +529,11 @@ function Flodoro({
                   <span>Preferences</span>
                 </DialogTrigger>
               </div>
+              {!active && !result && browserBackendConfig() && (
+                <Suspense fallback={null}>
+                  <AccountEntry />
+                </Suspense>
+              )}
             </header>
             <Suspense
               fallback={
@@ -529,6 +556,7 @@ function Flodoro({
                 reduceMotion={reduceMotion || !!result}
                 focusOnMount={restoreFocus}
               >
+                {account?.notice}
                 {persistence && (
                   <p className="timer-storage-notice" role="status">
                     Settings and progress changes are temporary in this tab.
@@ -538,6 +566,7 @@ function Flodoro({
                 )}
                 {view === "lobby" && (
                   <>
+                    {account?.lobby}
                     <Lobby
                       task={task}
                       setTask={setTask}
@@ -645,6 +674,10 @@ function Flodoro({
                   <Collection
                     profile={progression}
                     history={history}
+                    credits={restCredits.balance}
+                    rest={rest}
+                    days={account?.days}
+                    archive={account}
                     equip={(id) => {
                       void timerStore.dispatch({ type: "equip-keepsake", id })
                     }}
@@ -666,8 +699,9 @@ function Flodoro({
               <DialogHeader>
                 <DialogTitle>Preferences</DialogTitle>
                 <DialogDescription>
-                  Your settings and progress stay in this browser on this
-                  device.
+                  {account
+                    ? "Focus settings and progress sync with your account. Appearance, audio and privacy choices stay on this device."
+                    : "Your settings and progress stay in this browser on this device."}
                 </DialogDescription>
               </DialogHeader>
               <Suspense fallback={<p role="status">Opening preferences…</p>}>
@@ -682,6 +716,7 @@ function Flodoro({
                   saveRange={saveRange}
                   setMode={selectMode}
                   analyticsAvailable={!!betaConfig.analytics && !persistence}
+                  cloud={!!account}
                   clearData={() => {
                     browserAnalytics.withdraw()
                     try {

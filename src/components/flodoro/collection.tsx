@@ -1,15 +1,10 @@
-import {
-  BookOpen,
-  CalendarDays,
-  Check,
-  Clock,
-  Lock,
-  Settings2,
-} from "lucide-react"
+import { CalendarDays, Check, Clock, Lock, Settings2 } from "lucide-react"
 
 import { DialogTrigger } from "@/components/ui/dialog"
 import type { FocusHistoryEntry } from "@/lib/history"
 import { missionFor } from "@/lib/novelty"
+import { progressDays } from "@/lib/progress-days"
+import type { RestBalance } from "@/lib/rest"
 import {
   BASE_FOCUS_XP,
   XP_PER_FOCUS_MINUTE,
@@ -25,25 +20,43 @@ import { Action, KeepsakeSeal, LevelBadge, Meter } from "./primitives"
 export default function Collection({
   profile,
   history,
+  credits,
+  rest,
+  days,
+  archive,
   equip,
   reduceMotion,
 }: {
   profile: Progression
   history: readonly FocusHistoryEntry[]
+  archive?: {
+    older: readonly FocusHistoryEntry[]
+    moreHistory: boolean
+    loadingHistory: boolean
+    historyError: string
+    loadOlder: () => void
+  }
+  credits: number
+  rest: RestBalance
+  days?: Record<string, unknown>
   equip: (id: KeepsakeId | null) => void
   reduceMotion: boolean
 }) {
   const xp = totalXp(profile)
   const { level, earned, required } = levelProgress(xp)
   const nextLevel = level + 1
+  const activity = progressDays(history, days)
+  const recent = new Set(history.map(({ id }) => id))
+  const entries = [
+    ...history,
+    ...(archive?.older ?? []).filter(({ id }) => !recent.has(id)),
+  ]
+  const peak = Math.max(1, ...activity.days.map((day) => day.minutes))
 
   return (
     <>
-      <div className="lobby-intro">
+      <div className="progress-intro">
         <div>
-          <span className="eyebrow">
-            <BookOpen aria-hidden="true" /> Collection
-          </span>
           <h1 tabIndex={-1}>The field journal.</h1>
           <p>Your keepsakes and the focus sessions behind them.</p>
         </div>
@@ -114,31 +127,79 @@ export default function Collection({
           </div>
           <dl>
             <div>
+              <dt>Today</dt>
+              <dd>{activity.today.toLocaleString()} min</dd>
+            </div>
+            <div>
+              <dt>This week</dt>
+              <dd>{activity.week.toLocaleString()} min</dd>
+            </div>
+            <div>
               <CalendarDays aria-hidden="true" />
               <dt>Completed sessions</dt>
               <dd>{profile.completedSessions.toLocaleString()}</dd>
             </div>
             <div>
               <Clock aria-hidden="true" />
-              <dt>Completed focus time</dt>
+              <dt>Lifetime focus time</dt>
               <dd>{profile.focusMinutes.toLocaleString()} min</dd>
             </div>
+            <div>
+              <dt>Rest Credits</dt>
+              <dd>{credits.toLocaleString()} RC</dd>
+            </div>
+            <div>
+              <dt>Special Retreat</dt>
+              <dd>
+                {rest.points}/100 · {rest.tokens}{" "}
+                {rest.tokens === 1 ? "token" : "tokens"}
+              </dd>
+            </div>
           </dl>
+          <h3 className="progress-days-heading">Last seven days</h3>
+          <ul className="progress-days">
+            {activity.days.map((day) => (
+              <li key={day.key}>
+                <span>{day.label}</span>
+                <meter
+                  aria-label={day.label + " completed focus minutes"}
+                  value={day.minutes}
+                  min={0}
+                  max={peak}
+                />
+                <span>{day.minutes} min</span>
+              </li>
+            ))}
+          </ul>
+          <p className="journal-xp-rule">
+            Daily activity uses dated sessions. Imported lifetime totals may
+            include earlier sessions outside this history.
+          </p>
           <p className="journal-xp-rule">
             Earn {BASE_FOCUS_XP} XP plus {XP_PER_FOCUS_MINUTE} XP per minute
             when you complete a focus session.
           </p>
           {history.length > 0 ? (
             <details className="settings-section recent-focus">
-              <summary>Recent focus sessions</summary>
+              <summary>Recent sessions</summary>
               <ul>
-                {history.map((entry) => (
+                {entries.map((entry) => (
                   <li key={entry.id}>
-                    <strong>{missionFor(entry.missionId).name}</strong>
+                    <strong>
+                      {entry.kind === "retreat"
+                        ? "Special Retreat"
+                        : entry.kind === "break"
+                          ? "Timed break"
+                          : missionFor(entry.missionId).name}
+                    </strong>
                     <span>
                       {entry.outcome === "elapsed"
-                        ? `Completed · ${entry.minutes} min`
-                        : "Ended early"}
+                        ? "Completed"
+                        : "Ended early"}{" "}
+                      · {entry.minutes} min planned
+                      {entry.source === "legacy" && " · Guest import"}
+                      {entry.actualMs !== undefined &&
+                        ` · ${Math.floor(entry.actualMs / 60000)}m ${Math.floor(entry.actualMs / 1000) % 60}s active`}
                     </span>
                     <time dateTime={new Date(entry.finishedAt).toISOString()}>
                       {new Date(entry.finishedAt).toLocaleDateString(
@@ -149,6 +210,17 @@ export default function Collection({
                   </li>
                 ))}
               </ul>
+              {archive?.moreHistory && (
+                <Action
+                  disabled={archive.loadingHistory}
+                  onClick={archive.loadOlder}
+                >
+                  {archive.loadingHistory ? "Loading…" : "Load older sessions"}
+                </Action>
+              )}
+              {archive?.historyError && (
+                <p role="status">{archive.historyError}</p>
+              )}
             </details>
           ) : (
             <p className="journal-xp-rule">

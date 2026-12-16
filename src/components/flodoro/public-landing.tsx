@@ -371,10 +371,7 @@ export default function PublicLanding({
         </section>
 
         <Suspense fallback={null}>
-          <Pricing
-            onOpenTimer={() => trackLandingClick("focus")}
-            onUpgradeClick={browserAnalytics.onUpgradeClick}
-          />
+          <Pricing onOpenTimer={() => trackLandingClick("focus")} />
         </Suspense>
         <section
           className="public-section public-final"

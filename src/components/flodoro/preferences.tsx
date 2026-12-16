@@ -227,6 +227,7 @@ export default function Preferences({
   saveRange,
   setMode,
   clearData,
+  cloud = false,
   analyticsAvailable,
 }: {
   settings: Settings
@@ -236,6 +237,7 @@ export default function Preferences({
   saveRange: (range: DurationRange | null) => void
   setMode: (mode: PauseMode) => void
   clearData: () => void
+  cloud?: boolean
   analyticsAvailable: boolean
 }) {
   const [permission, setPermission] = useState(notificationPermission)
@@ -488,14 +490,16 @@ export default function Preferences({
           />
         </details>
       )}
-      <details className="settings-section">
-        <summary>Local data</summary>
-        <p>
-          Progress is stored in this browser. It does not sync to your other
-          browsers or devices.
-        </p>
-        <ClearLocalData clear={clearData} />
-      </details>
+      {!cloud && (
+        <details className="settings-section">
+          <summary>Local data</summary>
+          <p>
+            Progress is stored in this browser. It does not sync to your other
+            browsers or devices.
+          </p>
+          <ClearLocalData clear={clearData} />
+        </details>
+      )}
     </div>
   )
 }
