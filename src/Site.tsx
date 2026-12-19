@@ -13,9 +13,12 @@ import { PrivacyPage } from "@/components/flodoro/privacy-page"
 import { useApplyTheme } from "@/components/theme-provider"
 import { analyticsConsentScope, browserAnalytics } from "@/lib/browser-beta"
 import { applyPageMetadata } from "@/lib/browser-seo"
-import { readOnboardingStatus } from "@/lib/focus-style"
 import { isAccountRoute, routeFor } from "@/lib/routes"
-import { browserBackendConfig } from "@/lib/backend/config"
+import {
+  accountAvailability,
+  browserBackendConfig,
+  hasStoredAccountSession,
+} from "@/lib/backend/config"
 import { seoPages } from "@/lib/seo"
 import { analyticsConsentFor, type AnalyticsConsent } from "@/lib/settings"
 import {
@@ -30,8 +33,8 @@ const AccountWorkspace = lazy(
 )
 const AuthPage = lazy(() => import("@/components/auth/auth-page"))
 const PublicLanding = lazy(() => import("./components/flodoro/public-landing"))
-const FocusOnboarding = lazy(
-  () => import("./components/flodoro/focus-onboarding")
+const AccountRouteGate = lazy(
+  () => import("@/components/auth/account-route-gate")
 )
 const BetaFooter = lazy(() =>
   import("./components/flodoro/beta-footer").then(({ BetaFooter }) => ({
@@ -44,11 +47,17 @@ function subscribeToPath(change: () => void) {
   return () => window.removeEventListener("popstate", change)
 }
 
-function readOnboarded() {
-  return !!readOnboardingStatus({
-    getItem: (key) => window.localStorage.getItem(key),
-  })
+function subscribeToAccountSession(change: () => void) {
+  const unsubscribe = subscribeToPath(change)
+  window.addEventListener("storage", change)
+  return () => {
+    unsubscribe()
+    window.removeEventListener("storage", change)
+  }
 }
+
+const subscribeAvailability = () => () => {}
+const prerenderedAvailability = () => accountAvailability()
 
 export function Site({
   initialPath = "/",
@@ -80,17 +89,24 @@ export function Site({
     () => window.location.pathname,
     () => initialPath
   )
-  const onboarded = useSyncExternalStore(
-    subscribeToPath,
-    readOnboarded,
+  const requested = routeFor(pathname)
+  const checkingLandingSession = useSyncExternalStore(
+    subscribeToAccountSession,
+    () => requested === "landing" && hasStoredAccountSession(),
     () => false
   )
-  const requested = routeFor(pathname)
+  const availability = useSyncExternalStore(
+    subscribeAvailability,
+    () => accountAvailability(window.location.origin),
+    prerenderedAvailability
+  )
   const inSession = "session" in snapshot.data.timer
   const returnToTimer =
     inSession &&
     requested !== "app" &&
     requested !== "privacy" &&
+    requested !== "onboarding" &&
+    !checkingLandingSession &&
     !isAccountRoute(requested)
   const route = returnToTimer ? "app" : requested
   const consent = analyticsConsentFor(snapshot.settings, analyticsConsentScope)
@@ -102,16 +118,20 @@ export function Site({
   }, [returnToTimer])
 
   useEffect(() => {
+    if (route !== "landing" || !hasStoredAccountSession())
+      document.getElementById("root")?.removeAttribute("data-restoring-account")
+  }, [route, checkingLandingSession])
+
+  useEffect(() => {
     applyPageMetadata(seoPages[route])
   }, [route])
 
   useEffect(() => {
     if (route === "app" || isAccountRoute(route)) return
     browserAnalytics.syncConsent(snapshot.persistence ? "unset" : consent)
-    if (route === "landing") browserAnalytics.captureOnce("landing_viewed")
-    if (route === "onboarding")
-      browserAnalytics.captureOnce("onboarding_started")
-  }, [route, consent, snapshot.persistence])
+    if (route === "landing" && !hasStoredAccountSession())
+      browserAnalytics.captureOnce("landing_viewed")
+  }, [route, consent, snapshot.persistence, checkingLandingSession])
 
   useEffect(() => {
     if (route === "app" || !timerStore) return
@@ -135,7 +155,23 @@ export function Site({
     })
   }
 
-  const returning = snapshot.visited || onboarded
+  const landing = (
+    <>
+      <Landing
+        availability={availability}
+        reduceMotion={reduceMotion}
+        Pricing={Pricing}
+      />
+      <Suspense fallback={null}>
+        <Footer
+          publicPage
+          consent={consent}
+          canSaveChoice={!snapshot.persistence}
+          setConsent={setConsent}
+        />
+      </Suspense>
+    </>
+  )
 
   return (
     <Suspense
@@ -162,15 +198,17 @@ export function Site({
               <a className="skip-link" href="#main-content">
                 Skip to content
               </a>
-              {route === "landing" && (
-                <Landing
-                  returning={returning}
-                  reduceMotion={reduceMotion}
-                  Pricing={Pricing}
-                />
-              )}
+              {route === "landing" &&
+                (checkingLandingSession ? (
+                  <AccountRouteGate mode="landing">{landing}</AccountRouteGate>
+                ) : (
+                  landing
+                ))}
               {route === "onboarding" && (
-                <FocusOnboarding reduceMotion={reduceMotion} />
+                <AccountRouteGate
+                  mode="onboarding"
+                  reduceMotion={reduceMotion}
+                />
               )}
               {route === "privacy" && <PrivacyPage />}
               {isAccountRoute(route) && (
@@ -187,16 +225,6 @@ export function Site({
                     Open App
                   </RouteLink>
                 </main>
-              )}
-              {route === "landing" && (
-                <Suspense fallback={null}>
-                  <Footer
-                    publicPage
-                    consent={consent}
-                    canSaveChoice={!snapshot.persistence}
-                    setConsent={setConsent}
-                  />
-                </Suspense>
               )}
             </div>
           </LazyMotion>

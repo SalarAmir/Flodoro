@@ -158,7 +158,7 @@ export const publicContent: Record<PublicKey, PublicContent> = {
       ],
       [
         "Where are my rewards saved?",
-        "The full app stores progress in your browser on this device.",
+        "Guest progress in the full app is saved on this device.",
       ],
     ],
   },

@@ -1,4 +1,9 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js"
+import {
+  readFocusOnboarding,
+  saveFocusOnboarding,
+  type OnboardingStorage,
+} from "./onboarding"
 
 type AuthApi = Pick<
   SupabaseClient["auth"],
@@ -50,7 +55,11 @@ export function authErrorMessage(error: unknown) {
   }
 }
 
-export function createAuth(api: AuthApi, redirectTo: string) {
+export function createAuth(
+  api: AuthApi,
+  redirectTo: string,
+  onboarding?: OnboardingStorage
+) {
   let snapshot: AuthState = loadingAuth
   let session: Session | null = null
   let recoveryToken: string | null = null
@@ -109,6 +118,12 @@ export function createAuth(api: AuthApi, redirectTo: string) {
         await signOut()
         throw { code: "unexpected_signup_session" }
       }
+      const user = data.user
+      if (
+        user?.identities?.length &&
+        readFocusOnboarding(onboarding, user.id) === null
+      )
+        saveFocusOnboarding(onboarding, user.id, "awaiting-verification")
     },
     async login(email: string, password: string) {
       const { data, error } = await api.signInWithPassword({ email, password })
@@ -125,15 +140,22 @@ export function createAuth(api: AuthApi, redirectTo: string) {
     },
     async exchangeCallback(
       code: string | null
-    ): Promise<"confirmed" | "recovery"> {
+    ): Promise<"confirmed" | "onboarding" | "recovery"> {
       if (!code || callbackPending) throw { code: "missing_code" }
       callbackPending = true
       try {
         const { error, data } = await api.exchangeCodeForSession(code)
         if (error || !data.session?.user.email_confirmed_at)
           throw error ?? { code: "email_not_confirmed" }
-        if (data.session.access_token !== callbackRecoveryToken)
+        if (data.session.access_token !== callbackRecoveryToken) {
+          const { id } = data.session.user
+          if (
+            readFocusOnboarding(onboarding, id) === "awaiting-verification" &&
+            saveFocusOnboarding(onboarding, id, "offered")
+          )
+            return "onboarding"
           return "confirmed"
+        }
         recoveryToken = callbackRecoveryToken
         publish()
         return "recovery"

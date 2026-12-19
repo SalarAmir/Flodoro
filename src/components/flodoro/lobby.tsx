@@ -277,6 +277,7 @@ export function Lobby({
   onChoose,
   start,
   reduceMotion,
+  saveLabel,
 }: {
   task: string
   setTask: (task: string) => void
@@ -301,6 +302,7 @@ export function Lobby({
   onChoose: (mission: Mission, scene: Scene) => void
   start: () => void
   reduceMotion: boolean
+  saveLabel: string
 }) {
   const { mode, customRange } = timerPreferences
   const shownRange = workRange(timerPreferences)
@@ -732,8 +734,7 @@ export function Lobby({
               <ArrowRight aria-hidden="true" />
             </PrimaryAction>
             <p className="lobby-save-note">
-              <Lock aria-hidden="true" /> Progress saves automatically in your
-              browser.
+              <Lock aria-hidden="true" /> {saveLabel}
             </p>
           </section>
         </section>

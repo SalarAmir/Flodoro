@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import { createAuth } from "./auth"
-import { browserBackendConfig } from "./config"
+import { accountSessionKey, browserBackendConfig } from "./config"
 import type { Database } from "./database.types"
+import { browserOnboardingStorage } from "./onboarding"
 
 let backend: {
   client: SupabaseClient<Database>
@@ -19,11 +20,16 @@ export function getBrowserBackend() {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+        storageKey: accountSessionKey(config.url),
       },
     })
     backend = {
       client,
-      auth: createAuth(client.auth, config.redirectTo),
+      auth: createAuth(
+        client.auth,
+        config.redirectTo,
+        browserOnboardingStorage
+      ),
       signupEnabled: config.signupEnabled,
     }
   }

@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react"
-import { Eye, EyeOff } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, MailCheck } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import {
   Action,
@@ -26,7 +26,7 @@ import { AccountSettings } from "./account-settings"
 import "./auth.css"
 
 const headings = {
-  login: "Welcome back, adventurer.",
+  login: "Welcome back to your world.",
   signup: "Make your progress yours.",
   forgotPassword: "Forgot your password?",
   resetPassword: "Choose a new password.",
@@ -34,7 +34,7 @@ const headings = {
   account: "Your Flodoro account.",
 } satisfies Record<AccountRoute, string>
 
-const observatory = sceneFor("study")
+const observatory = sceneFor("moonlit-observatory")
 
 function AuthLayout({
   route,
@@ -47,6 +47,7 @@ function AuthLayout({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
+  const scene = route === "signup" ? sceneFor("enchanted-forest") : observatory
 
   return (
     <main id="main-content" className="auth-shell">
@@ -54,15 +55,13 @@ function AuthLayout({
         <LanternMark /> Flodoro
       </RouteLink>
       <div className="auth-room">
-        <div
-          className="auth-art"
-          aria-hidden="true"
-          style={sceneColors(observatory)}
-        >
+        <div className="auth-art" aria-hidden="true" style={sceneColors(scene)}>
           <SceneImage
-            scene={observatory}
-            sizes="(max-width: 42rem) 100vw, 440px"
+            scene={scene}
+            loading="eager"
+            sizes="(max-width: 42rem) 100vw, 470px"
           />
+          <span className="auth-art-caption">{scene.name}</span>
         </div>
         <section className="auth-panel" aria-labelledby="account-heading">
           <h1 id="account-heading" ref={heading} tabIndex={-1}>
@@ -149,7 +148,10 @@ function CredentialsForm({
           : "Your password was updated."
     return (
       <>
-        <p role="status">{message}</p>
+        <div className="auth-success" role="status">
+          <MailCheck aria-hidden="true" />
+          <p>{message}</p>
+        </div>
         <RouteLink
           primary
           href={mode === "resetPassword" ? "/account" : "/login"}
@@ -179,10 +181,11 @@ function CredentialsForm({
     <>
       {mode === "signup" && (
         <p>
-          Supabase handles sign-in and email verification. An account saves your
-          focus progress and rewards across devices.
+          Every focus session is a little adventure. Keep your progress, rewards
+          and discoveries in one place.
         </p>
       )}
+      {mode === "login" && <p>Pick up where you left off.</p>}
       {mode === "forgotPassword" && (
         <p>Enter the email address you use for Flodoro.</p>
       )}
@@ -246,7 +249,7 @@ function CredentialsForm({
           </p>
         )}
         <Action className="auth-submit" type="submit" primary disabled={busy}>
-          {busy ? "One moment…" : tasks[mode]}
+          {busy ? "One moment…" : tasks[mode]} <ArrowRight aria-hidden="true" />
         </Action>
       </form>
       <div className="auth-links">
@@ -263,6 +266,11 @@ function CredentialsForm({
           )
         )}
       </div>
+      {mode === "signup" && (
+        <p className="auth-privacy">
+          <a href="/privacy">How Flodoro handles your data</a>
+        </p>
+      )}
     </>
   )
 }
@@ -274,7 +282,7 @@ function AuthCallback({
   auth: ReturnType<typeof createAuth>
   readAuthCode?: () => string | null
 }) {
-  const request = useRef<Promise<"confirmed" | "recovery"> | null>(null)
+  const request = useRef<ReturnType<typeof auth.exchangeCallback> | null>(null)
   const [outcome, setOutcome] = useState<"confirmed" | "invalid" | null>(null)
   useEffect(() => {
     let active = true
@@ -283,6 +291,7 @@ function AuthCallback({
       (result) => {
         if (!active) return
         if (result === "recovery") navigate("/reset-password", true)
+        else if (result === "onboarding") navigate("/onboarding", true)
         else setOutcome("confirmed")
       },
       () => {
@@ -298,8 +307,8 @@ function AuthCallback({
     return (
       <>
         <p role="status">Email confirmed. Your account is ready.</p>
-        <RouteLink primary href="/account">
-          Open account settings
+        <RouteLink primary href="/app">
+          Open Flodoro
         </RouteLink>
       </>
     )

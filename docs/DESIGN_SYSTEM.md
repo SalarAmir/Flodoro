@@ -38,6 +38,8 @@ Semantic variables live in `src/flodoro.css` and feed the existing Tailwind/shad
 | `Lobby` | Task, default or custom randomized range presentation, mode choice, reveal, reroll, and direct mission/scene selection |
 | `FocusSession` and `SessionResult` | Deadline-driven work and break clocks, neutral exit, and completion layout |
 | `Collection` and preferences | Lifetime progress, persistent keepsake equipment, recent focus history, and local settings |
+| `JournalLevel` and `WeeklyFocus` | Shared level and seven-day focus visualizations for the field journal and labeled homepage sample |
+| Account and verification screens | Illustrated room, accessible forms, compact loading and status messages, and an optional signup introduction |
 
 Motion loads its DOM animation features through one shared provider. The envelope unseals in 520 ms. Scene details fade in at 25%, 50%, and 75% elapsed and stay in place between milestones. Animate opacity or transforms. Reduced motion removes transitions, quiet mode keeps the active scene static, and the reveal switch controls the envelope independently.
 

@@ -210,6 +210,7 @@ export function Meter({
   className,
   from,
   reduceMotion,
+  animateOnView,
 }: {
   label: string
   value: number
@@ -217,7 +218,10 @@ export function Meter({
   className?: string
   from?: number
   reduceMotion?: boolean
+  animateOnView?: boolean
 }) {
+  const inView = animateOnView && !reduceMotion
+  const target = { scaleX: value / max }
   return (
     <div className={cn("meter", className)}>
       <Progress aria-label={label} value={value} max={max} />
@@ -227,7 +231,9 @@ export function Meter({
         initial={
           from !== undefined && !reduceMotion ? { scaleX: from / max } : false
         }
-        animate={{ scaleX: value / max }}
+        animate={inView ? undefined : target}
+        whileInView={inView ? target : undefined}
+        viewport={inView ? { once: true } : undefined}
         transition={{
           duration: reduceMotion ? 0 : timing.reward,
           ease: "easeOut",

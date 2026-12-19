@@ -25,7 +25,6 @@ import {
   requestNotifications,
 } from "@/lib/session-alerts"
 import { Action } from "./primitives"
-import { RouteLink } from "./route-link"
 
 function PreferenceSwitch({
   id,
@@ -462,18 +461,6 @@ export default function Preferences({
           Mute ambience
         </Action>
       </details>
-      {!timerLocked && (
-        <details className="settings-section">
-          <summary>Discover Your Focus Style</summary>
-          <p>
-            Answer nine optional questions for a playful local profile. Your
-            answers stay on that page.
-          </p>
-          <RouteLink href="/onboarding?from=app">
-            Open focus style questionnaire
-          </RouteLink>
-        </details>
-      )}
       {analyticsAvailable && (
         <details className="settings-section">
           <summary>Privacy</summary>

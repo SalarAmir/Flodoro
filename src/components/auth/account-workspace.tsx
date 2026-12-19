@@ -12,6 +12,7 @@ import {
 import type { Database } from "@/lib/backend/database.types"
 import { totalXp } from "@/lib/rewards"
 import type { TimerStore } from "@/lib/timer-store"
+import AccountEntry from "./account-entry"
 
 const syncLabels: Record<SyncStatus, string> = {
   loading: "Opening account progress…",
@@ -58,6 +59,11 @@ function CloudWorkspace({
       </p>
       {needsRetry && (
         <Action onClick={() => void store.refresh()}>Retry</Action>
+      )}
+      {sync.ready && !active && (
+        <Action className="inline-action" onClick={onLocal}>
+          Use local guest mode
+        </Action>
       )}
     </div>
   )
@@ -152,15 +158,21 @@ function CloudWorkspace({
           Import guest progress
         </Action>
       )}
-      <Action onClick={onLocal}>Use local guest mode</Action>
     </div>
   )
   return (
     <App
       timerStore={store}
+      accountHeader={<AccountEntry />}
       account={{
         notice,
         lobby,
+        saveLabel:
+          sync.status === "saved"
+            ? "Your progress syncs across devices."
+            : sync.status === "syncing"
+              ? "Your progress is syncing."
+              : "Your latest progress is waiting to sync.",
         days: sync.days,
         older: sync.older,
         moreHistory: sync.moreHistory,
@@ -196,7 +208,7 @@ function SignedInWorkspace({
             </Action>
           </div>
         )}
-        <App timerStore={guest} />
+        <App timerStore={guest} accountHeader={<AccountEntry />} />
       </>
     )
   }
@@ -212,6 +224,13 @@ function SignedInWorkspace({
 
 export default function AccountWorkspace({ guest }: { guest: TimerStore }) {
   const { backend, state } = useAuth()
+  if (state.status === "loading") {
+    return (
+      <main id="main-content" className="content-shell account-sync-loading">
+        <p role="status">Restoring your session…</p>
+      </main>
+    )
+  }
   return backend && state.status === "signed-in" && !state.recovery ? (
     <SignedInWorkspace
       key={state.user.id}
@@ -220,6 +239,11 @@ export default function AccountWorkspace({ guest }: { guest: TimerStore }) {
       userId={state.user.id}
     />
   ) : (
-    <App timerStore={guest} />
+    <App
+      timerStore={guest}
+      accountHeader={backend && <AccountEntry />}
+      allowGuestInvite={state.status === "guest" && !!backend?.signupEnabled}
+      authExpired={state.status === "guest" && state.expired}
+    />
   )
 }

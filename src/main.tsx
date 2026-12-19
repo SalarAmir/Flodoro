@@ -10,9 +10,12 @@ import { AppErrorBoundary } from "./components/flodoro/app-error-boundary"
 import { routeFor } from "./lib/routes"
 import { createBrowserTimerStore } from "./lib/timer-store"
 import { captureAuthCode } from "./lib/backend/callback"
+import { hasStoredAccountSession } from "./lib/backend/config"
 
 const root = document.getElementById("root")!
 const initialRoute = routeFor(window.location.pathname)
+if (initialRoute === "landing" && hasStoredAccountSession())
+  root.setAttribute("data-restoring-account", "")
 const readAuthCode =
   initialRoute === "authCallback"
     ? captureAuthCode(window.location.href, (path) =>

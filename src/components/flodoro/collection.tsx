@@ -1,6 +1,4 @@
-import { CalendarDays, Check, Clock, Lock, Settings2 } from "lucide-react"
-
-import { DialogTrigger } from "@/components/ui/dialog"
+import { CalendarDays, Check, Clock, Lock } from "lucide-react"
 import type { FocusHistoryEntry } from "@/lib/history"
 import { missionFor } from "@/lib/novelty"
 import { progressDays } from "@/lib/progress-days"
@@ -9,13 +7,13 @@ import {
   BASE_FOCUS_XP,
   XP_PER_FOCUS_MINUTE,
   keepsakes,
-  levelProgress,
   totalXp,
   unlockDescription,
   type KeepsakeId,
   type Progression,
 } from "@/lib/rewards"
-import { Action, KeepsakeSeal, LevelBadge, Meter } from "./primitives"
+import { JournalLevel, WeeklyFocus } from "./journal-progress"
+import { Action, KeepsakeSeal } from "./primitives"
 
 export default function Collection({
   profile,
@@ -43,15 +41,12 @@ export default function Collection({
   reduceMotion: boolean
 }) {
   const xp = totalXp(profile)
-  const { level, earned, required } = levelProgress(xp)
-  const nextLevel = level + 1
   const activity = progressDays(history, days)
   const recent = new Set(history.map(({ id }) => id))
   const entries = [
     ...history,
     ...(archive?.older ?? []).filter(({ id }) => !recent.has(id)),
   ]
-  const peak = Math.max(1, ...activity.days.map((day) => day.minutes))
 
   return (
     <>
@@ -60,29 +55,9 @@ export default function Collection({
           <h1 tabIndex={-1}>The field journal.</h1>
           <p>Your keepsakes and the focus sessions behind them.</p>
         </div>
-        <DialogTrigger render={<Action className="collection-settings" />}>
-          <Settings2 aria-hidden="true" /> Preferences
-        </DialogTrigger>
       </div>
       <div className="journal">
-        <section className="journal-profile" aria-label="Level and XP">
-          <LevelBadge xp={xp} />
-          <div className="journal-level">
-            <div>
-              <strong>Journey to Level {nextLevel}</strong>
-              <span>
-                {earned.toLocaleString()} / {required.toLocaleString()} XP
-              </span>
-            </div>
-            <Meter
-              label={"XP toward Level " + nextLevel}
-              value={earned}
-              max={required}
-              from={0}
-              reduceMotion={reduceMotion}
-            />
-          </div>
-        </section>
+        <JournalLevel xp={xp} reduceMotion={reduceMotion} />
         <section
           className="journal-keepsakes"
           aria-labelledby="keepsakes-heading"
@@ -156,21 +131,7 @@ export default function Collection({
               </dd>
             </div>
           </dl>
-          <h3 className="progress-days-heading">Last seven days</h3>
-          <ul className="progress-days">
-            {activity.days.map((day) => (
-              <li key={day.key}>
-                <span>{day.label}</span>
-                <meter
-                  aria-label={day.label + " completed focus minutes"}
-                  value={day.minutes}
-                  min={0}
-                  max={peak}
-                />
-                <span>{day.minutes} min</span>
-              </li>
-            ))}
-          </ul>
+          <WeeklyFocus days={activity.days} />
           <p className="journal-xp-rule">
             Daily activity uses dated sessions. Imported lifetime totals may
             include earlier sessions outside this history.

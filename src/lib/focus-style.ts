@@ -150,39 +150,3 @@ export function focusProfile(answers: FocusAnswers) {
 }
 
 export const ONBOARDING_STORAGE_KEY = "flodoro:onboarding"
-export type OnboardingStatus = "completed" | "skipped"
-
-export function readOnboardingStatus(storage: Pick<Storage, "getItem">) {
-  try {
-    const value: unknown = JSON.parse(
-      storage.getItem(ONBOARDING_STORAGE_KEY) ?? "null"
-    )
-    if (
-      value &&
-      typeof value === "object" &&
-      "version" in value &&
-      value.version === 1 &&
-      "status" in value &&
-      (value.status === "completed" || value.status === "skipped")
-    ) {
-      return value.status
-    }
-  } catch {
-    // Onboarding is optional when storage is unavailable or invalid.
-  }
-  return null
-}
-
-export function saveOnboardingStatus(
-  storage: Pick<Storage, "setItem">,
-  status: OnboardingStatus
-) {
-  try {
-    storage.setItem(
-      ONBOARDING_STORAGE_KEY,
-      JSON.stringify({ version: 1, status })
-    )
-  } catch {
-    // The current profile still works in memory.
-  }
-}

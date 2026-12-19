@@ -2,7 +2,6 @@ import { lazy, Suspense, useState } from "react"
 import {
   ArrowRight,
   BookOpen,
-  Check,
   Coffee,
   Compass,
   Dice5,
@@ -18,11 +17,13 @@ import {
 import * as m from "motion/react-m"
 
 import { browserAnalytics } from "@/lib/browser-beta"
+import type { AccountAvailability } from "@/lib/backend/config"
 import { retreat, scenes, soundscapes, type Scene } from "@/lib/environments"
 import { discover, type Discovery } from "@/lib/novelty"
 import { DEFAULT_RANGE, drawDuration } from "@/lib/timer"
 import { useAmbientPlayback } from "./ambient-playback"
 import { Action, LanternMark, SceneImage, sceneColors } from "./primitives"
+import { ProgressShowcase } from "./progress-showcase"
 import { RouteLink } from "./route-link"
 
 const LandingPricing = lazy(() =>
@@ -54,22 +55,36 @@ const steps = [
   },
 ]
 
-function trackLandingClick(destination: "app" | "focus" | "onboarding") {
+function trackLandingClick(destination: "app" | "focus" | "signup" | "login") {
   browserAnalytics.capture("landing_cta_clicked", { destination })
 }
 
-function LandingActions() {
+function LandingActions({
+  availability,
+  hero,
+}: {
+  availability: AccountAvailability
+  hero?: boolean
+}) {
+  const signup = availability === "signup"
   return (
     <div className="experience-actions">
+      {signup && (
+        <RouteLink
+          id={hero ? "create-account" : undefined}
+          primary
+          href="/signup"
+          onClick={() => trackLandingClick("signup")}
+        >
+          Create free account <ArrowRight aria-hidden="true" />
+        </RouteLink>
+      )}
       <RouteLink
-        primary
-        href="/onboarding"
-        onClick={() => trackLandingClick("onboarding")}
+        primary={!signup}
+        href="/app"
+        onClick={() => trackLandingClick("focus")}
       >
-        Discover your focus style <ArrowRight aria-hidden="true" />
-      </RouteLink>
-      <RouteLink href="/app" onClick={() => trackLandingClick("focus")}>
-        Jump straight into focus
+        Try as guest
       </RouteLink>
     </div>
   )
@@ -224,18 +239,18 @@ function WorldsShowcase() {
 }
 
 export default function PublicLanding({
-  returning,
+  availability,
   reduceMotion,
   Pricing = LandingPricing,
 }: {
-  returning: boolean
+  availability: AccountAvailability
   reduceMotion: boolean
   Pricing?:
     typeof import("./landing-details").LandingPricing | typeof LandingPricing
 }) {
   return (
     <>
-      <header className="experience-header">
+      <header className="experience-header public-header">
         <div className="experience-shell experience-header-inner">
           <RouteLink className="experience-brand" href="/">
             <span>
@@ -246,10 +261,32 @@ export default function PublicLanding({
           <nav aria-label="Explore Flodoro" className="public-nav">
             <a href="#how-it-works">How it works</a>
             <a href="#worlds">Worlds</a>
+            <a href="#progress">Progress</a>
           </nav>
-          <RouteLink href="/app" onClick={() => trackLandingClick("app")}>
-            Open App <ArrowRight aria-hidden="true" />
-          </RouteLink>
+          <div className="public-header-actions">
+            {availability !== "guest" ? (
+              <RouteLink
+                className="public-sign-in"
+                href="/login"
+                onClick={() => trackLandingClick("login")}
+              >
+                Sign in
+              </RouteLink>
+            ) : (
+              <RouteLink href="/app" onClick={() => trackLandingClick("app")}>
+                Open App
+              </RouteLink>
+            )}
+            {availability === "signup" && (
+              <RouteLink
+                primary
+                href="/signup"
+                onClick={() => trackLandingClick("signup")}
+              >
+                Create free account
+              </RouteLink>
+            )}
+          </div>
         </div>
       </header>
       <main
@@ -270,16 +307,12 @@ export default function PublicLanding({
               length for you. Discover a mystery mission, settle into an
               illustrated world, and earn rewards when you finish.
             </p>
-            <LandingActions />
+            <LandingActions availability={availability} hero />
             <p className="public-hero-note">
-              <Check aria-hidden="true" />
-              <strong>No signup required • Free in your browser</strong>
+              {availability === "signup"
+                ? "Save your progress. Keep your rewards. Find your focus style."
+                : "The timer is free to try. Progress is saved on this device."}
             </p>
-            {returning && (
-              <p className="public-hero-note">
-                Your browser progress is ready in the app.
-              </p>
-            )}
           </div>
           <Suspense fallback={null}>
             <MissionDemo reduceMotion={reduceMotion} />
@@ -320,6 +353,12 @@ export default function PublicLanding({
           </ol>
         </section>
 
+        <ProgressShowcase
+          availability={availability}
+          reduceMotion={reduceMotion}
+          onJoin={() => trackLandingClick("signup")}
+        />
+
         <Suspense fallback={null}>
           <WorldsShowcase />
         </Suspense>
@@ -346,8 +385,10 @@ export default function PublicLanding({
               Rest at the Lakeside Retreat.
             </p>
             <p>
-              Your progress stays in this browser. Completed focus earns Rest
-              Credits for timed breaks. You can step away anytime.
+              {availability === "guest"
+                ? "Guest progress is saved on this device."
+                : "A free account keeps your XP, keepsakes and focus history with you across devices."}{" "}
+              You can step away anytime.
             </p>
           </div>
         </section>
@@ -371,7 +412,13 @@ export default function PublicLanding({
         </section>
 
         <Suspense fallback={null}>
-          <Pricing onOpenTimer={() => trackLandingClick("focus")} />
+          <Pricing
+            availability={availability}
+            onOpenTimer={() => trackLandingClick("focus")}
+            onJoin={() =>
+              trackLandingClick(availability === "signup" ? "signup" : "login")
+            }
+          />
         </Suspense>
         <section
           className="public-section public-final"
@@ -381,7 +428,7 @@ export default function PublicLanding({
             <Sparkles aria-hidden="true" />
           </span>
           <h2 id="public-final-title">Your first little adventure awaits.</h2>
-          <LandingActions />
+          <LandingActions availability={availability} />
         </section>
       </main>
     </>

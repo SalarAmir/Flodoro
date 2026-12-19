@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
-import {
-  focusProfile,
-  focusQuestions,
-  ONBOARDING_STORAGE_KEY,
-  readOnboardingStatus,
-  saveOnboardingStatus,
-  type FocusAnswers,
-} from "./focus-style"
+import { focusProfile, focusQuestions, type FocusAnswers } from "./focus-style"
+import { readFocusOnboarding, saveFocusOnboarding } from "./backend/onboarding"
 import { firstMissionRequested, routeFor } from "./routes"
 
 const answers: FocusAnswers = Object.fromEntries(
@@ -45,27 +39,27 @@ describe("focus style", () => {
     })
   })
 
-  it("stores only a versioned completion or skip marker and tolerates blocked storage", () => {
+  it("stores only an account-scoped outcome and tolerates blocked storage", () => {
     const setItem = vi.fn()
-    saveOnboardingStatus({ setItem }, "skipped")
+    saveFocusOnboarding({ setItem }, "alder", "skipped")
     expect(setItem).toHaveBeenCalledWith(
-      ONBOARDING_STORAGE_KEY,
-      '{"version":1,"status":"skipped"}'
+      "flodoro:account:alder:focus-style",
+      "skipped"
     )
-    const getItem = () => '{"version":1,"status":"completed"}'
-    expect(readOnboardingStatus({ getItem })).toBe("completed")
+    const getItem = (key: string) =>
+      key === "flodoro:account:alder:focus-style" ? "completed" : null
+    expect(readFocusOnboarding({ getItem }, "alder")).toBe("completed")
+    expect(readFocusOnboarding({ getItem }, "birch")).toBeNull()
+    expect(readFocusOnboarding({ getItem: () => "[" }, "alder")).toBeNull()
     expect(
-      readOnboardingStatus({
-        getItem: () => '{"version":2,"status":"completed"}',
-      })
-    ).toBeNull()
-    expect(readOnboardingStatus({ getItem: () => "[" })).toBeNull()
-    expect(
-      readOnboardingStatus({
-        getItem: () => {
-          throw new Error("blocked")
+      readFocusOnboarding(
+        {
+          getItem: () => {
+            throw new Error("blocked")
+          },
         },
-      })
+        "alder"
+      )
     ).toBeNull()
   })
 })

@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 
 import { scenes, soundscapes } from "@/lib/environments"
+import type { AccountAvailability } from "@/lib/backend/config"
 import { Action, SceneImage, sceneColors } from "./primitives"
 import { RouteLink } from "./route-link"
 
@@ -39,14 +40,19 @@ const freeFeatures = [
   "Randomized focus timer and earned timed breaks",
   "Starter illustrated worlds and soundscapes",
   "Earnable rewards and keepsakes",
-  "Automatic local browser save",
+  "Progress saved on this device",
+]
+
+const accountFeatures = [
+  "Everything available to guests",
+  "Cloud-saved XP, keepsakes and focus progress",
+  "Focus history and statistics across devices",
+  "Optional focus-style discovery after signup",
 ]
 
 const plusFeatures = [
-  "Full library of illustrated worlds",
-  "Multi-layer ambient soundscapes",
-  "Rare collectibles",
-  "Sanctuary customization",
+  "Additional worlds and progression experiences",
+  "Advanced focus insights",
 ]
 
 const questions = [
@@ -62,8 +68,7 @@ const questions = [
   },
   {
     question: "What happens to my saved rewards?",
-    answer:
-      "Rewards and preferences stay in your current browser. Clearing site data or using a different browser or device means starting with a fresh collection. Optional account sync is planned.",
+    answer: "Guest progress is saved on this device.",
   },
   {
     question: "Can I use Flodoro+ today?",
@@ -72,7 +77,7 @@ const questions = [
   },
 ]
 
-function WorldPreview() {
+function WorldPreview({ saveLabel }: { saveLabel: string }) {
   const [preview, setPreview] = useState<(typeof scenes)[number]>(scenes[0])
   const soundtrack = soundscapes.find(({ id }) => id === preview.suggestedAudio)
 
@@ -91,8 +96,8 @@ function WorldPreview() {
           <li>
             <Gem aria-hidden="true" />
             <div>
-              <strong>Local save</strong>
-              <p>Progress stays in this browser. Cloud sync is planned.</p>
+              <strong>Progress storage</strong>
+              <p>{saveLabel}</p>
             </div>
           </li>
           <li>
@@ -154,7 +159,7 @@ function FeatureList({ features }: { features: readonly string[] }) {
   )
 }
 
-export function LobbyDetails() {
+export function LobbyDetails({ saveLabel }: { saveLabel: string }) {
   return (
     <div className="landing-details">
       <section className="landing-section" aria-labelledby="why-flodoro">
@@ -171,21 +176,32 @@ export function LobbyDetails() {
           ))}
         </div>
       </section>
-      <WorldPreview />
+      <WorldPreview saveLabel={saveLabel} />
     </div>
   )
 }
 
-export function LandingPricing({ onOpenTimer }: { onOpenTimer: () => void }) {
+export function LandingPricing({
+  availability,
+  onOpenTimer,
+  onJoin,
+}: {
+  availability: AccountAvailability
+  onOpenTimer: () => void
+  onJoin: () => void
+}) {
+  const signup = availability === "signup"
   return (
     <div className="landing-details">
       <section className="landing-section" aria-labelledby="flodoro-pricing">
         <h2 id="flodoro-pricing">Keep your little room forever.</h2>
-        <div className="landing-pricing">
+        <div
+          className="landing-pricing"
+          data-free-account={availability !== "guest"}
+        >
           <article className="landing-plan">
             <div className="landing-plan-heading">
-              <h3>Free</h3>
-              <span className="landing-plan-state">Available now</span>
+              <h3>Free guest</h3>
             </div>
             <p className="landing-plan-price">
               <strong>$0</strong>
@@ -197,9 +213,33 @@ export function LandingPricing({ onOpenTimer }: { onOpenTimer: () => void }) {
               href="/app#focus-timer"
               onClick={onOpenTimer}
             >
-              Back to the timer <ArrowRight aria-hidden="true" />
+              Try as guest <ArrowRight aria-hidden="true" />
             </RouteLink>
           </article>
+          {availability !== "guest" && (
+            <article className="landing-plan landing-plan-account">
+              <div className="landing-plan-heading">
+                <h3>Free account</h3>
+              </div>
+              <p className="landing-plan-price">
+                <strong>$0</strong>
+                <span> forever</span>
+              </p>
+              <FeatureList
+                features={
+                  signup ? accountFeatures : accountFeatures.slice(0, -1)
+                }
+              />
+              <RouteLink
+                primary={signup}
+                href={signup ? "/signup" : "/login"}
+                onClick={onJoin}
+              >
+                {signup ? "Create free account" : "Sign in"}{" "}
+                <ArrowRight aria-hidden="true" />
+              </RouteLink>
+            </article>
+          )}
           <article className="landing-plan landing-plan-plus">
             <div className="landing-plan-heading">
               <h3>Flodoro+</h3>
@@ -222,7 +262,12 @@ export function LandingPricing({ onOpenTimer }: { onOpenTimer: () => void }) {
                 {question}
                 <Plus aria-hidden="true" />
               </summary>
-              <p>{answer}</p>
+              <p>
+                {answer}
+                {question === "What happens to my saved rewards?" &&
+                  availability !== "guest" &&
+                  " With an account, your rewards and focus history sync across devices."}
+              </p>
             </details>
           ))}
         </div>

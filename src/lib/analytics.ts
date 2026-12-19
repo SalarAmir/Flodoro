@@ -58,7 +58,7 @@ export type AnalyticsProperties = Readonly<{
   session_outcome?: "completed" | "ended_early"
   reward_id?: KeepsakeId
   special_rest_unlocked?: true
-  destination?: "app" | "focus" | "onboarding"
+  destination?: "app" | "focus" | "onboarding" | "signup" | "login"
   page_slug?: PageSlug
   source_page_slug?: PageSlug
   tool_id?: ToolId
@@ -106,7 +106,9 @@ function allowlistedProperties(properties: Properties) {
     destination:
       properties.destination === "app" ||
       properties.destination === "focus" ||
-      properties.destination === "onboarding"
+      properties.destination === "onboarding" ||
+      properties.destination === "signup" ||
+      properties.destination === "login"
         ? properties.destination
         : undefined,
   }

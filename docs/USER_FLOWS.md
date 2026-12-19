@@ -1,5 +1,13 @@
 # Flodoro user flows
 
+## Homepage and accounts
+
+1. Open `/` to try a mission reveal and see a sample field journal. **Try as guest** goes directly to the timer and retains local progress. **Sign in** and **Create free account** open their dedicated pages when available.
+2. Verify a new account using the email link in the same browser. The account can discover a focus style through nine optional questions or go straight to `/app`. The result uses the answers in memory and leaves the timer and rewards as they were.
+3. Returning users sign in and go straight to the timer. A restored account session also takes an authenticated homepage visit to `/app`. Verification, recovery, account settings, privacy and public guides keep their own routes.
+4. The timer header keeps Focus and Progress centered. Preferences and either Sign in or Account share the same row. The Account menu shows the available membership, settings and sign-out.
+5. After completing a guest session, the field journal can show a small invitation to create a free account. It appears at most once per seven days on the device and can be dismissed. Importing guest progress is a separate, explicit decision.
+
 ## First visit and mission reveal
 
 1. Land in the lobby with **Reveal mission** as the primary action. Flodoro rolls a work duration from 25 to 55 minutes by default. Settings, collection, and optional breaks are secondary. The user supplies their own real-world task.
@@ -31,7 +39,6 @@
 3. Show a distinct Break label, countdown, Pause or Resume, and **End break**. At expiry or after ending, show **Break complete** or **Break ended** with **Done**. Return to Ready without preparing or starting work automatically.
 4. The collection shows equipped and earned keepsakes and the thresholds for locked ones. Open it from Ready. Equip an earned keepsake or clear the slot, then return to Ready. The applied selection carries into the next work session.
 5. Read the Rest Progress balance on the result or lobby. **Visit Rest Retreat** opens a confirmation once a token is available. **Save for later** returns to the current screen. **Start Rest Retreat** spends one token, starts the Lakeside countdown, and leaves lifetime XP intact. **End break** remains available in the retreat.
-6. If configured, **Discover Your Focus Style** appears in Preferences outside active timers. The published form opens in a new tab. Closing the form or submitting it leaves the timer and rewards as they were.
 
 ## Recovery and edge cases
 

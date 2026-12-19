@@ -41,6 +41,16 @@ export function canAccessFeature(
   return feature === "progress" || status === "active" || status === "canceled"
 }
 
+export function membershipLabel(access: Access, now = Date.now()) {
+  return {
+    free: "Free",
+    active: "Flodoro+ · Active",
+    canceled: "Flodoro+ · Access continues until expiry",
+    expired: "Flodoro+ · Expired",
+    revoked: "Flodoro+ · Inactive",
+  }[membershipStatus(access, now)]
+}
+
 export async function readEntitlement(
   client: SupabaseClient<Database>,
   signal: AbortSignal

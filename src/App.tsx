@@ -15,6 +15,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "motion/react"
 import { BetaFooter } from "@/components/flodoro/beta-footer"
 import { useAmbientPlayback } from "@/components/flodoro/ambient-playback"
 import { BreakChoices } from "@/components/flodoro/break-choices"
+import { GuestProgressInvite } from "@/components/flodoro/guest-progress-invite"
 import { LobbyDetails } from "@/components/flodoro/landing-details"
 import { Lobby } from "@/components/flodoro/lobby"
 import { RestProgress } from "@/components/flodoro/rest-progress"
@@ -36,7 +37,6 @@ import {
   type Scene,
 } from "@/lib/novelty"
 import { ambientTrack } from "@/lib/ambient"
-import { browserBackendConfig } from "@/lib/backend/config"
 import { durationRevealMs, readyDurationKey } from "@/lib/duration-reveal"
 import { retreat } from "@/lib/environments"
 import { TIMER_STORAGE_KEY, type TimerStore } from "@/lib/timer-store"
@@ -64,13 +64,13 @@ import {
 
 const Preferences = lazy(() => import("@/components/flodoro/preferences"))
 const Collection = lazy(() => import("@/components/flodoro/collection"))
-const AccountEntry = lazy(() => import("@/components/auth/account-entry"))
 
 type BrowseView = "lobby" | "collection"
 
 type AccountProgress = {
   notice: ReactNode
   lobby: ReactNode
+  saveLabel: string
   days: Record<string, unknown>
   older: readonly FocusHistoryEntry[]
   moreHistory: boolean
@@ -82,9 +82,15 @@ type AccountProgress = {
 export function App({
   timerStore,
   account,
+  allowGuestInvite = false,
+  authExpired = false,
+  accountHeader,
 }: {
   timerStore: TimerStore
   account?: AccountProgress
+  allowGuestInvite?: boolean
+  authExpired?: boolean
+  accountHeader?: ReactNode
 }) {
   const snapshot = useSyncExternalStore(
     timerStore.subscribe,
@@ -115,6 +121,9 @@ export function App({
       timerStore={timerStore}
       snapshot={snapshot}
       account={account}
+      allowGuestInvite={allowGuestInvite}
+      authExpired={authExpired}
+      accountHeader={accountHeader}
     />
   )
 }
@@ -123,10 +132,16 @@ function Flodoro({
   timerStore,
   snapshot,
   account,
+  allowGuestInvite,
+  authExpired,
+  accountHeader,
 }: {
   timerStore: TimerStore
   snapshot: ReturnType<TimerStore["getSnapshot"]>
   account?: AccountProgress
+  allowGuestInvite: boolean
+  authExpired: boolean
+  accountHeader?: ReactNode
 }) {
   const {
     data,
@@ -197,6 +212,7 @@ function Flodoro({
     timer.status === "running" || timer.status === "paused" ? timer : null
   const result = timer.status === "completed" ? timer : null
   const view = active ? "focus" : result ? "result" : browseView
+  const saveLabel = account?.saveLabel ?? "Progress is saved on this device."
   const restoreFocus = hasNavigated || !!active || !!result
   const equippedItem = keepsakeFor(progression.equippedId)
   const ambient = discoveryPreferences.ambient
@@ -491,13 +507,14 @@ function Flodoro({
               <div className="header-inner">
                 <Action
                   className="brand"
+                  aria-label="Flodoro"
                   onClick={() => navigate("lobby")}
                   disabled={!!active || !!result}
                 >
                   <span className="brand-symbol">
                     <LanternMark />
                   </span>
-                  Flodoro
+                  <span className="header-brand-label">Flodoro</span>
                 </Action>
                 <nav className="primary-nav" aria-label="Main navigation">
                   <Action
@@ -506,7 +523,7 @@ function Flodoro({
                     aria-current={view === "collection" ? undefined : "page"}
                     disabled={!!active || !!result}
                   >
-                    <Focus aria-hidden="true" /> Focus
+                    <Focus aria-hidden="true" /> <span>Focus</span>
                   </Action>
                   <Action
                     className="nav-tab"
@@ -514,26 +531,24 @@ function Flodoro({
                     aria-current={view === "collection" ? "page" : undefined}
                     disabled={!!active || !!result}
                   >
-                    <BookOpen aria-hidden="true" /> Progress
+                    <BookOpen aria-hidden="true" /> <span>Progress</span>
                   </Action>
                 </nav>
-                <DialogTrigger
-                  render={
-                    <Action
-                      className="header-preferences"
-                      aria-label="Preferences"
-                    />
-                  }
-                >
-                  <Settings2 aria-hidden="true" />
-                  <span>Preferences</span>
-                </DialogTrigger>
+                <div className="header-controls">
+                  <DialogTrigger
+                    render={
+                      <Action
+                        className="header-preferences"
+                        aria-label="Preferences"
+                      />
+                    }
+                  >
+                    <Settings2 aria-hidden="true" />
+                    <span className="header-control-label">Preferences</span>
+                  </DialogTrigger>
+                  {!active && !result && accountHeader}
+                </div>
               </div>
-              {!active && !result && browserBackendConfig() && (
-                <Suspense fallback={null}>
-                  <AccountEntry />
-                </Suspense>
-              )}
             </header>
             <Suspense
               fallback={
@@ -556,7 +571,13 @@ function Flodoro({
                 reduceMotion={reduceMotion || !!result}
                 focusOnMount={restoreFocus}
               >
-                {account?.notice}
+                {!active && account?.notice}
+                {authExpired && !active && !result && (
+                  <p className="timer-storage-notice" role="status">
+                    Your account session ended. Sign in again to open your
+                    synced progress.
+                  </p>
+                )}
                 {persistence && (
                   <p className="timer-storage-notice" role="status">
                     Settings and progress changes are temporary in this tab.
@@ -602,6 +623,7 @@ function Flodoro({
                       }}
                       start={startFocus}
                       reduceMotion={reduceMotion}
+                      saveLabel={saveLabel}
                     />
                     <div className="lobby-rest">
                       <BreakChoices
@@ -614,7 +636,7 @@ function Flodoro({
                         onRedeem={persistence ? undefined : startRest}
                       />
                     </div>
-                    <LobbyDetails />
+                    <LobbyDetails saveLabel={saveLabel} />
                   </>
                 )}
                 {active && (
@@ -671,18 +693,23 @@ function Flodoro({
                   />
                 )}
                 {view === "collection" && (
-                  <Collection
-                    profile={progression}
-                    history={history}
-                    credits={restCredits.balance}
-                    rest={rest}
-                    days={account?.days}
-                    archive={account}
-                    equip={(id) => {
-                      void timerStore.dispatch({ type: "equip-keepsake", id })
-                    }}
-                    reduceMotion={reduceMotion}
-                  />
+                  <>
+                    <Collection
+                      profile={progression}
+                      history={history}
+                      credits={restCredits.balance}
+                      rest={rest}
+                      days={account?.days}
+                      archive={account}
+                      equip={(id) => {
+                        void timerStore.dispatch({ type: "equip-keepsake", id })
+                      }}
+                      reduceMotion={reduceMotion}
+                    />
+                    {allowGuestInvite && progression.completedSessions > 0 && (
+                      <GuestProgressInvite />
+                    )}
+                  </>
                 )}
               </Screen>
             </Suspense>
@@ -700,8 +727,9 @@ function Flodoro({
                 <DialogTitle>Preferences</DialogTitle>
                 <DialogDescription>
                   {account
-                    ? "Focus settings and progress sync with your account. Appearance, audio and privacy choices stay on this device."
-                    : "Your settings and progress stay in this browser on this device."}
+                    ? saveLabel +
+                      " Appearance, audio and privacy choices stay on this device."
+                    : "Your settings and progress are saved on this device."}
                 </DialogDescription>
               </DialogHeader>
               <Suspense fallback={<p role="status">Opening preferences…</p>}>

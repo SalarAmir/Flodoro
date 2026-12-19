@@ -8,6 +8,7 @@ import {
 import { authErrorMessage, createAuth } from "./auth"
 import { captureAuthCode } from "./callback"
 import { readBackendConfig } from "./config"
+import { readFocusOnboarding, saveFocusOnboarding } from "./onboarding"
 
 const redirect = "http://127.0.0.1:5173/auth/callback"
 const session: Session = {
@@ -125,6 +126,64 @@ describe("optional backend configuration", () => {
 })
 
 describe("auth adapter", () => {
+  it("offers onboarding after verification only for the account that signed up", async () => {
+    const { api, emit } = authFixture()
+    const data = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value)
+      },
+    }
+    const auth = createAuth(api, redirect, storage)
+    const { id } = session.user
+    api.signUp.mockResolvedValueOnce({
+      data: {
+        session: null,
+        user: {
+          ...session.user,
+          identities: [
+            {
+              id: "identity",
+              identity_id: "identity",
+              user_id: id,
+              provider: "email",
+            },
+          ],
+        },
+      },
+      error: null,
+    })
+    await auth.signup("alder@example.test", "mock-password")
+    expect(readFocusOnboarding(storage, id)).toBe("awaiting-verification")
+    await expect(auth.exchangeCallback("verify")).resolves.toBe("onboarding")
+    expect(readFocusOnboarding(storage, id)).toBe("offered")
+    expect(readFocusOnboarding(storage, "someone-else")).toBeNull()
+    saveFocusOnboarding(storage, id, "completed")
+    await expect(auth.exchangeCallback("another-link")).resolves.toBe(
+      "confirmed"
+    )
+    saveFocusOnboarding(storage, id, "awaiting-verification")
+    api.exchangeCodeForSession.mockImplementationOnce(async () => {
+      emit("PASSWORD_RECOVERY", session)
+      return { data: { session, user: session.user }, error: null }
+    })
+    await expect(auth.exchangeCallback("recovery")).resolves.toBe("recovery")
+    expect(readFocusOnboarding(storage, id)).toBe("awaiting-verification")
+  })
+
+  it("does not mark an obfuscated duplicate signup as a new account", async () => {
+    const { api } = authFixture()
+    const setItem = vi.fn()
+    api.signUp.mockResolvedValueOnce({
+      data: { session: null, user: { ...session.user, identities: [] } },
+      error: null,
+    })
+    const auth = createAuth(api, redirect, { getItem: () => null, setItem })
+    await auth.signup("alder@example.test", "mock-password")
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
   it("requests verification with the fixed callback and refuses auto-confirmed signup", async () => {
     const { auth, api } = authFixture()
     await auth.signup("alder@example.test", "mock-password")

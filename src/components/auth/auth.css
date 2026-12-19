@@ -35,10 +35,22 @@
   position: relative;
   background: var(--scene-scrim);
   overflow: hidden;
+  min-height: 29rem;
 }
 
 .auth-art .scene-image {
-  object-position: 72% 48%;
+  object-position: var(--scene-focus, center);
+}
+
+.auth-art-caption {
+  position: absolute;
+  inset: auto auto 1rem 1rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--scene-scrim);
+  color: var(--forest-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 .auth-panel {
@@ -47,7 +59,7 @@
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 1rem;
+  gap: 0.875rem;
 }
 
 .auth-panel h1 {
@@ -64,6 +76,25 @@
 .auth-panel .field-error {
   color: var(--destructive);
 }
+
+.auth-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary);
+}
+.auth-success svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.125rem;
+  color: var(--primary);
+}
+.auth-panel .auth-privacy { font-size: 0.8125rem; }
+.auth-privacy a { text-decoration: underline; text-underline-offset: 0.2em; }
 
 .auth-form,
 .auth-field {
@@ -89,6 +120,7 @@
 .auth-submit {
   width: 100%;
 }
+.auth-submit svg { width: 1rem; height: 1rem; }
 
 .auth-password {
   display: grid;
@@ -169,10 +201,11 @@ a.fd-button.auth-guest {
     grid-template-columns: minmax(0, 1fr);
   }
   .auth-art {
-    min-height: clamp(6.75rem, 27vw, 10rem);
+    min-height: clamp(7rem, 30vw, 10rem);
   }
 
   .auth-art .scene-image {
-    object-position: center 38%;
+    object-position: center 47%;
   }
+  .auth-art-caption { inset: auto auto 0.625rem 0.625rem; }
 }

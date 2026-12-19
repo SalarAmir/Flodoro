@@ -5,7 +5,7 @@ import { Action } from "@/components/flodoro/primitives"
 import { navigate } from "@/components/flodoro/route-link"
 import { authErrorMessage, type createAuth } from "@/lib/backend/auth"
 import type { Database } from "@/lib/backend/database.types"
-import { membershipStatus, readEntitlement } from "@/lib/backend/entitlements"
+import { membershipLabel, readEntitlement } from "@/lib/backend/entitlements"
 import { readProfile, updateDisplayName } from "@/lib/backend/profiles"
 import { AccountDataControls } from "./account-data-controls"
 
@@ -84,14 +84,6 @@ export function AccountSettings({
   }
 
   const entitlement = account?.entitlement
-  const status = membershipStatus(entitlement ?? null, openedAt)
-  const planLabel = {
-    free: "Free",
-    active: "Flodoro+ · Active",
-    canceled: "Flodoro+ · Access continues until expiry",
-    expired: "Flodoro+ · Expired",
-    revoked: "Flodoro+ · Inactive",
-  }[status]
 
   return (
     <>
@@ -102,7 +94,11 @@ export function AccountSettings({
         </div>
         <div>
           <dt>Membership</dt>
-          <dd>{entitlement ? planLabel : "Unavailable"}</dd>
+          <dd>
+            {entitlement
+              ? membershipLabel(entitlement, openedAt)
+              : "Unavailable"}
+          </dd>
         </div>
       </dl>
       {loadError ? (

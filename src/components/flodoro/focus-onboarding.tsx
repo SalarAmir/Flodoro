@@ -22,11 +22,12 @@ import { scenes } from "@/lib/environments"
 import {
   focusProfile,
   focusQuestions,
-  readOnboardingStatus,
-  saveOnboardingStatus,
   type FocusAnswers,
-  type OnboardingStatus,
 } from "@/lib/focus-style"
+import {
+  browserOnboardingStorage,
+  saveFocusOnboarding,
+} from "@/lib/backend/onboarding"
 import { FIRST_MISSION_URL } from "@/lib/routes"
 import { DEFAULT_RANGE } from "@/lib/timer"
 import {
@@ -36,7 +37,7 @@ import {
   SceneImage,
   sceneColors,
 } from "./primitives"
-import { RouteLink } from "./route-link"
+import { navigate, RouteLink } from "./route-link"
 
 const questionIcons = [
   Timer,
@@ -51,19 +52,10 @@ const questionIcons = [
 ]
 const calibrationNotes = [
   "Gathering your focus preferences…",
-  "Collecting your atmosphere and pause choices…",
-  "Putting your focus profile together…",
+  "Discovering your focus patterns…",
+  "Your focus style is taking shape…",
 ]
 const milestoneDelay = 800
-
-function remember(status: OnboardingStatus) {
-  saveOnboardingStatus(
-    {
-      setItem: (key, value) => window.localStorage.setItem(key, value),
-    },
-    status
-  )
-}
 
 function ProfileMap({ reduceMotion }: { reduceMotion: boolean }) {
   return (
@@ -133,14 +125,16 @@ function ProfileMap({ reduceMotion }: { reduceMotion: boolean }) {
 
 export default function FocusOnboarding({
   reduceMotion,
+  userId,
 }: {
   reduceMotion: boolean
+  userId: string
 }) {
   const [step, setStep] = useState(0)
   const [answers, setAnswers] = useState<FocusAnswers>({})
-  const [stage, setStage] = useState<"questions" | "mapping" | "profile">(
-    "questions"
-  )
+  const [stage, setStage] = useState<
+    "intro" | "questions" | "mapping" | "profile"
+  >("intro")
   const [milestone, setMilestone] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const question = focusQuestions[step]
@@ -148,8 +142,6 @@ export default function FocusOnboarding({
   const scene = scenes[1]
   const profile = stage === "profile" ? focusProfile(answers) : null
   const last = step === focusQuestions.length - 1
-  const backToApp =
-    new URLSearchParams(window.location.search).get("from") === "app"
 
   useEffect(() => {
     heading.current?.focus()
@@ -177,35 +169,35 @@ export default function FocusOnboarding({
       return
     }
     if (!focusProfile(answers)) return
-    remember("completed")
-    browserAnalytics.captureOnce("onboarding_completed")
     setStage(reduceMotion ? "profile" : "mapping")
   }
 
-  function skip() {
-    if (stage === "questions") {
-      const current = readOnboardingStatus({
-        getItem: (key) => window.localStorage.getItem(key),
-      })
-      if (current !== "completed") remember("skipped")
-      browserAnalytics.captureOnce("onboarding_skipped")
-    }
+  function leave(path = "/app") {
+    const completed = stage === "profile" || stage === "mapping"
+    saveFocusOnboarding(
+      browserOnboardingStorage,
+      userId,
+      completed ? "completed" : "skipped"
+    )
+    browserAnalytics.captureOnce(
+      completed ? "onboarding_completed" : "onboarding_skipped"
+    )
+    navigate(path, true)
   }
 
   return (
     <>
       <header className="experience-header">
         <div className="experience-shell experience-header-inner">
-          <RouteLink href="/" className="experience-brand">
+          <RouteLink href="/app" className="experience-brand">
             <span>
               <LanternMark />
             </span>{" "}
             Flodoro
           </RouteLink>
-          <RouteLink href="/app" onClick={skip}>
-            {stage === "questions" ? "Skip for now" : "Open App"}{" "}
-            <ArrowRight aria-hidden="true" />
-          </RouteLink>
+          {stage === "questions" && (
+            <Action onClick={() => leave()}>Skip for now</Action>
+          )}
         </div>
       </header>
       <main
@@ -233,6 +225,32 @@ export default function FocusOnboarding({
           className="onboarding-paper"
           aria-labelledby="onboarding-title"
         >
+          {stage === "intro" && (
+            <div className="onboarding-intro">
+              <span className="experience-icon">
+                <Compass aria-hidden="true" />
+              </span>
+              <h1 id="onboarding-title" tabIndex={-1} ref={heading}>
+                Let’s discover how you focus.
+              </h1>
+              <p>
+                Answer a few quick questions to discover your focus personality,
+                or jump straight into your first mission.
+              </p>
+              <div className="experience-actions">
+                <Action
+                  primary
+                  onClick={() => {
+                    browserAnalytics.captureOnce("onboarding_started")
+                    setStage("questions")
+                  }}
+                >
+                  Discover my focus style <ArrowRight aria-hidden="true" />
+                </Action>
+                <Action onClick={() => leave()}>Skip for now</Action>
+              </div>
+            </div>
+          )}
           {stage === "questions" && (
             <form
               onSubmit={(event) => {
@@ -294,9 +312,9 @@ export default function FocusOnboarding({
               </m.div>
               <div className="onboarding-actions">
                 {step === 0 ? (
-                  <RouteLink href={backToApp ? "/app" : "/"}>
+                  <Action onClick={() => setStage("intro")}>
                     <ArrowLeft aria-hidden="true" /> Back
-                  </RouteLink>
+                  </Action>
                 ) : (
                   <Action onClick={() => setStep(step - 1)}>
                     <ArrowLeft aria-hidden="true" /> Back
@@ -364,9 +382,12 @@ export default function FocusOnboarding({
                 duration between {DEFAULT_RANGE.min} and {DEFAULT_RANGE.max}{" "}
                 minutes by default. You can customize the range in the app.
               </p>
-              <RouteLink href={FIRST_MISSION_URL} primary>
-                Reveal my first mission <ArrowRight aria-hidden="true" />
-              </RouteLink>
+              <div className="experience-actions">
+                <Action primary onClick={() => leave(FIRST_MISSION_URL)}>
+                  Reveal my first mission <ArrowRight aria-hidden="true" />
+                </Action>
+                <Action onClick={() => leave()}>Open Flodoro</Action>
+              </div>
               <p className="onboarding-note">
                 Your profile is a playful description based on the session style
                 you picked. Your app settings stay as they are.

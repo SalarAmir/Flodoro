@@ -9,9 +9,7 @@ export function PrivacyPage() {
       <p>
         You can use Flodoro without an account. Your task text, guest sessions,
         rewards, sound settings, and privacy choices stay in this browser. Clear
-        guest progress in Preferences → Local data. The optional Focus Style
-        questionnaire keeps answers on the current page and saves only whether
-        you finished or skipped.
+        guest progress in Preferences → Local data.
       </p>
       <h2>Optional accounts</h2>
       <p>
@@ -21,6 +19,11 @@ export function PrivacyPage() {
         preferences, and guest data stay in this browser unless you choose to
         import guest progress. Supabase and its configured mail provider handle
         verification and password recovery email.
+      </p>
+      <p>
+        New accounts can try the optional Focus Style questionnaire. Answers
+        stay on the current page. This browser stores the account’s onboarding
+        status.
       </p>
       <h2>Export or delete an account</h2>
       <p>

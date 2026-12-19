@@ -54,8 +54,7 @@ export function readBackendConfig(
   }
 }
 
-export function browserBackendConfig() {
-  if (typeof window === "undefined") return null
+function configuredBackend(origin: string) {
   return readBackendConfig(
     {
       VITE_FLODORO_ACCOUNTS_ENABLED: import.meta.env
@@ -66,6 +65,37 @@ export function browserBackendConfig() {
       VITE_SUPABASE_SIGNUP_ENABLED: import.meta.env
         .VITE_SUPABASE_SIGNUP_ENABLED,
     },
-    window.location.origin
+    origin
   )
+}
+
+export function browserBackendConfig() {
+  return typeof window === "undefined"
+    ? null
+    : configuredBackend(window.location.origin)
+}
+
+export type AccountAvailability = "guest" | "signin" | "signup"
+
+export function accountAvailability(
+  origin = CANONICAL_ORIGIN
+): AccountAvailability {
+  const config = configuredBackend(origin)
+  return config ? (config.signupEnabled ? "signup" : "signin") : "guest"
+}
+
+export function accountSessionKey(apiOrigin: string) {
+  return `sb-${new URL(apiOrigin).hostname.split(".")[0]}-auth-token`
+}
+
+export function hasStoredAccountSession() {
+  try {
+    const config = browserBackendConfig()
+    return (
+      !!config &&
+      window.localStorage.getItem(accountSessionKey(config.url)) !== null
+    )
+  } catch {
+    return false
+  }
 }

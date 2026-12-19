@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { authErrorMessage, type createAuth } from "@/lib/backend/auth"
 import { clearAccountCache } from "@/lib/backend/cloud-store"
+import { clearFocusOnboarding } from "@/lib/backend/onboarding"
 import type { Database } from "@/lib/backend/database.types"
 
 export function AccountDataControls({
@@ -104,6 +105,7 @@ export function AccountDataControls({
         setError("Finish or end the active account session before deleting.")
       } else if (data === "deleted") {
         clearAccountCache(user.id)
+        clearFocusOnboarding(user.id)
         onDeleted()
         void auth.signOut().catch(() => undefined)
       } else {
